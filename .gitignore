@@ -1,0 +1,12 @@
+# Datos (los ZIP pesan GB; el lago vive en un volumen de Docker)
+/datos/
+*.zip
+*.part
+
+# Entorno local
+.env
+privado/
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/

@@ -1,0 +1,13 @@
+codigo,nombre
+1,Autoridad estatal
+2,Autoridad regional
+3,Autoridad local
+4,Organismo de Derecho público
+5,Otras Entidades del Sector Público
+6,Organismo de Derecho público bajo el control de una autoridad estatal
+7,Organismo de Derecho público bajo el control de una autoridad regional
+8,Organismo de Derecho público bajo el control de una autoridad local
+9,Empresa pública bajo el control de una autoridad estatal
+10,Empresa pública bajo el control de una autoridad regional
+11,Empresa pública bajo el control de una autoridad local
+12,Entidad con derechos especiales o exclusivos

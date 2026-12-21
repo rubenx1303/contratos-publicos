@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boletín de la Contratación Pública</title>
+<meta name="description" content="Quién gana los contratos del sector público en España: concentración, competencia y contratos menores, a partir de los datos abiertos de la Plataforma de Contratación del Sector Público.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css?v=2">
+</head>
+<body>
+<div class="hoja">
+
+<header class="cabecera">
+  <div class="cabecera-filete">
+    <span>Núm. <b id="num">1</b></span>
+    <span id="edicion">Edición</span>
+    <span>Sec. I · Pág. 1</span>
+  </div>
+  <h1>Boletín de la<br>Contratación Pública</h1>
+  <p class="cabecera-lema">Quién gana los contratos del sector público en España</p>
+  <div class="cabecera-filete inferior">
+    <span id="periodo">Datos de —</span>
+    <span>Fuente: Plataforma de Contratación del Sector Público</span>
+  </div>
+</header>
+
+<nav class="sumario" aria-label="Sumario">
+  <h2>Sumario</h2>
+  <ol>
+    <li><a href="#resumen">Disposiciones generales</a><span>El año en cifras</span></li>
+    <li><a href="#empresas">Adjudicatarios</a><span>Las empresas que más reciben</span></li>
+    <li><a href="#concentracion">Concentración</a><span>Órganos que dependen de un proveedor</span></li>
+    <li><a href="#competencia">Competencia</a><span>Una sola oferta y lo que cuesta</span></li>
+    <li><a href="#umbral">El umbral del contrato menor</a><span>Justo por debajo de 15.000 y 40.000 euros</span></li>
+    <li><a href="#repetidos">Contratos menores repetidos</a><span>Mismo proveedor, mismo año, mismo objeto</span></li>
+    <li><a href="#territorio">Territorio y sectores</a><span>Provincias y tipos de prestación</span></li>
+    <li><a href="#metodo">Anexo técnico</a><span>Cómo se ha hecho y controles de calidad</span></li>
+  </ol>
+</nav>
+
+<main>
+
+<section id="resumen" class="seccion">
+  <h2><span class="romano">I.</span> Disposiciones generales</h2>
+  <p class="entradilla" id="entradilla"></p>
+  <div class="cifras" id="cifras"></div>
+  <figure>
+    <figcaption>Importe adjudicado cada mes, sin IVA, y porcentaje de contratos no menores que solo recibieron una oferta</figcaption>
+    <div id="g-mensual" class="grafico"></div>
+  </figure>
+</section>
+
+<section id="empresas" class="seccion">
+  <h2><span class="romano">II.</span> Adjudicatarios</h2>
+  <p>Cada fila es una empresa tras unir las distintas formas en que aparece escrita: el mismo NIF con o sin guiones, el nombre con o sin tildes, «S.L.» o «Sociedad Limitada». La columna <i>variantes</i> dice de cuántas formas distintas venía su nombre. Los autónomos no se muestran por su nombre.</p>
+  <div class="tabla-marco"><table id="t-empresas" class="tabla"></table></div>
+  <button class="mas" data-tabla="t-empresas">Ver las 100 primeras</button>
+</section>
+
+<section id="concentracion" class="seccion">
+  <h2><span class="romano">III.</span> Concentración</h2>
+  <p id="texto-concentracion"></p>
+  <div class="dos">
+    <figure>
+      <figcaption>Órganos de contratación según su índice de concentración (Herfindahl-Hirschman, de 0 a 10.000)</figcaption>
+      <div id="g-hhi" class="grafico"></div>
+    </figure>
+    <aside class="nota">
+      <h3>Cómo leer el índice</h3>
+      <p>Se suma el cuadrado de la cuota de cada proveedor en lo que adjudica un órgano. Con cien proveedores iguales da 100; con uno solo, 10.000. Las autoridades de competencia consideran muy concentrado un mercado por encima de 2.500.</p>
+      <p>Que un órgano esté concentrado no significa que haga nada mal: un hospital que compra un medicamento con patente solo puede comprárselo a un laboratorio.</p>
+    </aside>
+  </div>
+  <div class="tabla-marco"><table id="t-concentracion" class="tabla"></table></div>
+  <button class="mas" data-tabla="t-concentracion">Ver más órganos</button>
+</section>
+
+<section id="competencia" class="seccion">
+  <h2><span class="romano">IV.</span> Competencia</h2>
+  <p id="texto-competencia"></p>
+  <figure>
+    <figcaption>Rebaja media sobre el presupuesto de licitación según el número de ofertas recibidas (contratos no menores)</figcaption>
+    <div id="g-ofertas" class="grafico"></div>
+  </figure>
+  <div class="tabla-marco"><table id="t-procedimiento" class="tabla"></table></div>
+</section>
+
+<section id="umbral" class="seccion">
+  <h2><span class="romano">V.</span> El umbral del contrato menor</h2>
+  <p>La Ley 9/2017 permite adjudicar de forma directa, sin concurso, las obras de menos de 40.000 euros y los servicios y suministros de menos de 15.000, sin IVA. Si el importe de los contratos siguiera su curso natural, habría más o menos los mismos contratos justo por debajo del límite que un poco antes. No es lo que se ve.</p>
+  <div class="cifras pequeñas" id="cifras-umbral"></div>
+  <div class="dos iguales">
+    <figure>
+      <figcaption>Servicios y suministros: contratos menores por tramos de 500 euros</figcaption>
+      <div id="g-umbral-servicios" class="grafico"></div>
+    </figure>
+    <figure>
+      <figcaption>Obras: contratos menores por tramos de 500 euros</figcaption>
+      <div id="g-umbral-obras" class="grafico"></div>
+    </figure>
+  </div>
+</section>
+
+<section id="repetidos" class="seccion">
+  <h2><span class="romano">VI.</span> Contratos menores repetidos</h2>
+  <p id="texto-repetidos"></p>
+  <p class="aviso">Que un órgano encargue varios contratos menores al mismo proveedor no prueba que se haya troceado un contrato para evitar el concurso: puede tratarse de compras distintas que no se podían prever juntas. Es el patrón que revisan los órganos de control, no una conclusión.</p>
+  <div class="tabla-marco"><table id="t-repetidos" class="tabla"></table></div>
+  <button class="mas" data-tabla="t-repetidos">Ver más casos</button>
+</section>
+
+<section id="territorio" class="seccion">
+  <h2><span class="romano">VII.</span> Territorio y sectores</h2>
+  <div>
+    <figure class="figura-mapa">
+      <figcaption>
+        <span>Por provincia del lugar de ejecución:</span>
+        <span class="selector" role="group" aria-label="Medida del mapa">
+          <button data-medida="importe" class="activo">importe</button>
+          <button data-medida="una_oferta">una sola oferta</button>
+          <button data-medida="pyme">a pymes</button>
+        </span>
+      </figcaption>
+      <div id="g-mapa" class="mapa"></div>
+      <p class="pie" id="pie-mapa"></p>
+    </figure>
+    <figure>
+      <figcaption>Importe adjudicado por tipo de prestación (división CPV)</figcaption>
+      <div id="g-sectores" class="grafico"></div>
+    </figure>
+  </div>
+</section>
+
+<section id="metodo" class="seccion anexo">
+  <h2><span class="romano">VIII.</span> Anexo técnico</h2>
+  <p>Todo lo publicado aquí sale de un pipeline de datos que descarga los ficheros oficiales, los procesa con Apache Spark y Delta Lake en un contenedor de Docker y exporta estos indicadores. El código está en el repositorio del proyecto.</p>
+  <ol class="flujo" id="flujo"></ol>
+  <div class="dos iguales">
+    <div>
+      <h3>Controles de calidad de la última ejecución</h3>
+      <div class="tabla-marco"><table id="t-calidad" class="tabla compacta"></table></div>
+    </div>
+    <div>
+      <h3>Importes descartados por absurdos</h3>
+      <p>Adjudicaciones con un importe más de diez veces mayor que el presupuesto del contrato. No se borran: se marcan y quedan fuera de las sumas.</p>
+      <div class="tabla-marco"><table id="t-sospechosos" class="tabla compacta"></table></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="colofon">
+  <p>Datos: Plataforma de Contratación del Sector Público, Ministerio de Hacienda. Conjuntos de datos abiertos de licitaciones publicadas, licitaciones de plataformas agregadas y contratos menores. Reutilización conforme al aviso legal de la fuente. Importes sin IVA.</p>
+  <p id="generado"></p>
+</footer>
+
+</div>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@observablehq/plot@0.6.17/dist/plot.umd.min.js"></script>
+<script src="app.js?v=5"></script>
+</body>
+</html>

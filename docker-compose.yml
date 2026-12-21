@@ -1,0 +1,31 @@
+# Un solo servicio: el contenedor de trabajo con Spark + Delta.
+# Se lanza con `docker compose run --rm spark <comando>` (run.ps1 lo envuelve).
+#
+# Datos:
+#   CRUDO  carpeta del ordenador con los ZIP tal cual los publica Hacienda
+#          (muchos GB que solo se leen una vez; se indica en .env).
+#   lago   volumen de Docker con las tablas Delta bronce/plata/oro. Va en un
+#          volumen y no en una carpeta de Windows porque Spark escribe miles de
+#          ficheros pequeños y así es unas seis veces más rápido.
+services:
+  spark:
+    build: ./docker
+    image: contratos-spark:4.3
+    volumes:
+      - .:/app
+      - ${CRUDO:-./datos/crudo}:/datos/crudo
+      - lago:/datos/lago
+    environment:
+      CON_CRUDO: /datos/crudo
+      CON_LAGO: /datos/lago
+      CON_NUCLEOS: ${NUCLEOS:-6}
+      CON_MEMORIA: ${MEMORIA:-6g}
+      PYTHONUNBUFFERED: "1"
+    # Límite para que el ordenador siga respondiendo mientras trabaja.
+    cpus: ${NUCLEOS:-6}
+    mem_limit: ${LIMITE_MEMORIA:-9g}
+    entrypoint: ["python3", "-m", "contratos"]
+
+volumes:
+  lago:
+    name: ${VOLUMEN_LAGO:-contratos_lago}
