@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f2eee1'/%3E%3Cpath d='M5 6h22M5 9h22M5 25h22' stroke='%231b1a17' stroke-width='1.5'/%3E%3Cpath d='M5 14h22M5 18h22M5 22h13' stroke='%239e2a1f' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="estilo.css?v=8">
+<link rel="stylesheet" href="estilo.css?v=9">
 </head>
 <body>
 <div class="hoja">
@@ -38,6 +38,9 @@
     <li><a href="#umbral">El umbral del contrato menor</a><span>Justo por debajo de 15.000 y 40.000 euros</span></li>
     <li><a href="#repetidos">Contratos menores repetidos</a><span>Mismo proveedor y mismo objeto</span></li>
     <li><a href="#territorio">Territorio y sectores</a><span>Provincias y tipos de prestación</span></li>
+    <li><a href="#atencion">Adjudicaciones que llaman la atención</a><span>Quién adjudica, quién gana y cómo</span></li>
+    <li><a href="#erratas">Fe de erratas</a><span>Importes imposibles en anuncios oficiales</span></li>
+    <li><a href="#curiosidades">Curiosidades</a><span>Del Tour de Francia al jamón ibérico</span></li>
     <li><a href="#metodo">Anexo técnico</a><span>Cómo se ha hecho y controles de calidad</span></li>
   </ol>
 </nav>
@@ -155,33 +158,51 @@
   </div>
 </section>
 
+<section id="atencion" class="seccion">
+  <h2><span class="romano">VIII.</span> Adjudicaciones que llaman la atención</h2>
+  <p>Seis casos que se salen de lo normal por el importe, por la falta de competencia o por la forma de contratar. Las cifras salen de los datos abiertos y los contratos enlazados se han comprobado en su ficha oficial.</p>
+  <p class="aviso">Son indicios que merece la pena mirar, no irregularidades probadas. Los datos dicen qué se firmó, con quién y por cuánto; no dicen por qué. Eso solo lo puede establecer un órgano de control o un juez.</p>
+  <div id="l-atencion"></div>
+</section>
+
+<section id="erratas" class="seccion">
+  <h2><span class="romano">IX.</span> Fe de erratas</h2>
+  <p>Anuncios oficiales con datos imposibles. Aquí se enseñan como están publicados, sin corregir nada: la errata es del organismo que publicó el contrato y la prueba está en su propia ficha.</p>
+  <p id="nota-erratas" class="pie"></p>
+  <div id="l-erratas"></div>
+  <button class="mas" id="mas-erratas">Ver más erratas</button>
+  <h3 class="subtitulo">Cuántas hay</h3>
+  <p>Una regla automática repasa todas las adjudicaciones desde 2024 y aparta las que se contradicen con su propio presupuesto o con la ley.</p>
+  <div class="tabla-marco"><table id="t-clases" class="tabla"></table></div>
+  <h3 class="subtitulo">Los mayores importes apartados</h3>
+  <p>Están detectados por la regla. Salvo los de arriba, no se han revisado uno a uno, así que alguno puede tener explicación.</p>
+  <div class="tabla-marco"><table id="t-sospechosos" class="tabla"></table></div>
+  <button class="mas" data-tabla="t-sospechosos">Ver más casos</button>
+</section>
+
+<section id="curiosidades" class="seccion">
+  <h2><span class="romano">X.</span> Curiosidades</h2>
+  <div id="l-curiosidades" class="breves"></div>
+</section>
+
 <section id="metodo" class="seccion anexo">
-  <h2><span class="romano">VIII.</span> Anexo técnico</h2>
+  <h2><span class="romano">XI.</span> Anexo técnico</h2>
   <p>Todo lo publicado aquí sale de un pipeline de datos que descarga los ficheros oficiales, los procesa con Apache Spark y Delta Lake en un contenedor de Docker y exporta estos indicadores. El código está en el repositorio del proyecto.</p>
   <ol class="flujo" id="flujo"></ol>
-  <div class="dos iguales">
-    <div>
-      <h3>Controles de calidad de la última ejecución</h3>
-      <div class="tabla-marco"><table id="t-calidad" class="tabla compacta"></table></div>
-    </div>
-    <div>
-      <h3>Importes descartados por absurdos</h3>
-      <p>Adjudicaciones con un importe más de diez veces mayor que el presupuesto del contrato. No se borran: se marcan y quedan fuera de las sumas.</p>
-      <div class="tabla-marco"><table id="t-sospechosos" class="tabla compacta"></table></div>
-    </div>
-  </div>
+  <h3>Controles de calidad de la última ejecución</h3>
+  <div class="tabla-marco"><table id="t-calidad" class="tabla compacta"></table></div>
 </section>
 
 </main>
 
 <footer class="colofon">
-  <p>Datos: Plataforma de Contratación del Sector Público, Ministerio de Hacienda. Conjuntos de datos abiertos de licitaciones publicadas, licitaciones de plataformas agregadas y contratos menores. Reutilización conforme al aviso legal de la fuente. Importes sin IVA. Quedan fuera las adjudicaciones publicadas sin ninguna fecha, casi todas de plataformas autonómicas. En los acuerdos marco con varios ganadores, el importe común se cuenta una sola vez y se reparte entre ellos.</p>
+  <p>Datos: Plataforma de Contratación del Sector Público, Ministerio de Hacienda. Conjuntos de datos abiertos de licitaciones publicadas, licitaciones de plataformas agregadas y contratos menores. Reutilización conforme al aviso legal de la fuente. Importes sin IVA. Quedan fuera las adjudicaciones publicadas sin ninguna fecha, casi todas de plataformas autonómicas. En los acuerdos marco con varios ganadores, el importe común se cuenta una sola vez y se reparte entre ellos; si el órgano ha publicado los contratos derivados, se suman estos y no el marco. Cuando un anuncio trae el nombre de una UTE con el NIF de uno de sus socios, el contrato se asigna a la UTE.</p>
   <p id="generado"></p>
 </footer>
 
 </div>
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@observablehq/plot@0.6.17/dist/plot.umd.min.js"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

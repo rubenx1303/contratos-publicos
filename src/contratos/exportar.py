@@ -69,6 +69,9 @@ def analizables(h: DataFrame, fecha: DataFrame) -> DataFrame:
     ultimo = max(re.findall(r"20\d{4}(?!\d)", " ".join(manifiesto)), default=datetime.now().strftime("%Y%m"))
     hasta = min(int(ultimo) * 100 + 31, int(datetime.now().strftime("%Y%m%d")))
     return (con_importe(h)
+            # El marco cuenta como adjudicación, pero su dinero ya está en los
+            # contratos derivados.
+            .withColumn("importe_sin_iva", F.when(F.col("marco_con_derivados"), 0.0).otherwise(F.col("importe_sin_iva")))
             .join(fecha.select(F.col("fecha_key").alias("fecha_adjudicacion_key"), "año", "año_mes"),
                   "fecha_adjudicacion_key")
             .where((F.col("año") >= config.DESDE) & (F.col("fecha_adjudicacion_key") <= hasta)))
@@ -265,9 +268,23 @@ def ejecutar(spark: SparkSession) -> None:
         "tablas": capas,
         "zips": len(zips),
         "zip_bytes": sum(z.get("bytes", 0) for z in zips.values()),
-        "sospechosos": _filas(_t(spark, config.ORO, "hechos_adjudicacion").where("importe_sospechoso")
-                              .join(org_sk, "organismo_sk").join(org_actual.select("org_id", "organismo"), "org_id")
-                              .orderBy(F.desc("importe_sin_iva")).limit(10)
-                              .select("expediente", "organismo", "presupuesto_sin_iva", "importe_sin_iva")),
     })
+
+    # Erratas de los anuncios: se enseñan tal como se publicaron, sin corregir.
+    # Las que hacen imposible el importe quedan fuera de las sumas.
+    e = (_t(spark, config.ORO, "hechos_adjudicacion").where(F.col("resultado").isin(*config.ADJUDICADO))
+         .withColumn("clase", F.when(F.col("errata") == "coma", "coma").otherwise(F.coalesce("motivo_sospecha", "errata"))).where(F.col("clase").isNotNull())
+         .withColumn("año", (F.col("fecha_adjudicacion_key") / 10000).cast("int")).where(F.col("año") >= config.DESDE)).persist()
+    _guardar("erratas", {
+        "clases": _filas(e.groupBy("clase").agg(F.count("*").alias("n"), F.round(F.sum("importe_sin_iva")).alias("importe"))
+                         .orderBy(F.desc("n"))),
+        "casos": _filas(e.where("clase in ('coma', 'supera_presupuesto', 'menor_imposible', 'listado_menores')")
+                        .join(org_sk, "organismo_sk").join(org_actual.select("org_id", "organismo", "jerarquia"), "org_id")
+                        .join(emp.select("empresa_sk", F.col("nombre").alias("empresa")), "empresa_sk", "left")
+                        .join(lic.select("id_entrada", "objeto", "enlace", "importe_estimado"), "id_entrada")
+                        .orderBy(F.desc("importe_sin_iva")).limit(60)
+                        .select("organismo", "jerarquia", "empresa", F.substring("objeto", 1, 200).alias("objeto"), "clase",
+                                "presupuesto_sin_iva", "importe_estimado", "importe_sin_iva", "fecha_adjudicacion_key", "enlace")),
+    })
+    e.unpersist()
     h.unpersist()

@@ -59,7 +59,7 @@ i { font-style: italic; }
 .sumario h2 { font: 400 1.6rem/1.2 var(--titular); margin: 0; }
 .sumario ol {
   list-style: none; margin: 0; padding: 0; counter-reset: sumario;
-  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--filas, 4), auto);
+  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--filas, 6), auto);
   grid-auto-flow: column; column-gap: 2.5rem; row-gap: .9rem;
 }
 .sumario li { counter-increment: sumario; position: relative; padding-left: 2.4rem; line-height: 1.35; }
@@ -195,6 +195,29 @@ figcaption {
 .casilla.oscura { color: var(--papel); }
 .casilla:hover { outline: 2px solid var(--tinta); z-index: 1; }
 
+/* Casos revisados: noticia a la izquierda, ficha o prueba a la derecha */
+.caso { display: grid; grid-template-columns: 1.15fr 1fr; gap: 1rem 2.6rem; padding: 1.8rem 0; border-top: 1px solid var(--filete); align-items: start; }
+.errata { grid-template-columns: 1fr 1.15fr; }
+.caso[hidden] { display: none; }
+#l-atencion .caso:first-child, #l-erratas .caso:first-child { border-top: 1px solid var(--tinta); margin-top: 1.4rem; }
+.caso h3, .breves h3 { font: 400 1.4rem/1.2 var(--titular); letter-spacing: 0; text-transform: none; margin: 0 0 .7rem; }
+.caso p { margin: 0 0 .8rem; }
+.caso .contexto { font-size: .93rem; color: var(--tinta-2); }
+.caso dl { display: grid; grid-template-columns: 7.6rem 1fr; margin: 0; font: .84rem/1.45 var(--sans); }
+.caso dt, .caso dd { margin: 0; padding: .45rem 0; border-top: 1px solid var(--filete); }
+.caso dt { color: var(--tinta-3); padding-right: .8rem; }
+.caso figure { margin: 0; min-width: 0; }
+.caso figure img, .breves img { display: block; width: 100%; height: auto; border: 1px solid var(--filete); }
+.caso figcaption { border: 0; display: block; color: var(--tinta-3); margin: .5rem 0 0; padding: 0; }
+.caso .transcripcion { grid-template-columns: 1fr 1fr; background: #fff; border: 1px solid var(--filete); padding: .5rem .9rem; }
+.caso .transcripcion dt { color: var(--tinta-2); }
+.caso .transcripcion dt:first-child, .caso .transcripcion dt:first-child + dd { border-top: 0; }
+mark { background: none; color: inherit; font-weight: 600; text-decoration: underline wavy var(--sello) 1px; text-underline-offset: 4px; }
+.breves { columns: 3; column-gap: 2.2rem; column-rule: 1px solid var(--filete); }
+.breves article { break-inside: avoid; padding-bottom: 1.6rem; }
+.breves p { margin: 0 0 .5rem; font-size: .95rem; }
+.breves h3 { font-size: 1.25rem; margin-bottom: .4rem; }
+
 /* Anexo */
 .flujo { list-style: none; padding: 0; margin: 1.6rem 0 2rem; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; counter-reset: paso; }
 .flujo li { border: 1px solid var(--tinta); margin-left: -1px; padding: .8rem .9rem; font: .8rem/1.45 var(--sans); counter-increment: paso; background: var(--papel); }
@@ -210,7 +233,8 @@ figcaption {
   .fichas li { grid-template-columns: 1fr; gap: .1rem; }
   .sumario ol { display: block; }
   .sumario li { margin-bottom: .7rem; }
-  .dos, .dos.iguales { grid-template-columns: 1fr; }
+  .dos, .dos.iguales, .caso, .errata { grid-template-columns: 1fr; }
+  .breves { columns: 1; }
   .flujo { grid-template-columns: 1fr; }
   .flujo li { margin-left: 0; margin-top: -1px; }
   .mapa { gap: 2px; }

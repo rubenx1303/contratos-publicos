@@ -230,7 +230,7 @@ function responder(texto, previo) {
     ranking: n > 1 ? (quiere === "organismos" ? r.organismos : quiere === "empresas" ? r.empresas : null) : null,
     // El fichero ya viene ordenado de mayor a menor importe.
     filas: r.hallados.slice(0, 50).map(i => ({ i,
-      objeto: d.objeto[i], organismo: d.organismos[d.organismo[i]], empresa: d.empresas[d.empresa[i]],
+      objeto: d.objeto[i], organismo: d.organismos[d.organismo[i]], depende: d.depende?.[d.organismo[i]] || "", empresa: d.empresas[d.empresa[i]],
       provincia: d.provincias[d.provincia[i]], fecha: d.fecha[i], importe: d.importe[i], ofertas: d.ofertas[i],
       enlace: ficha(i),
     })),

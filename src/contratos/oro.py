@@ -23,7 +23,9 @@ from .spark import ruta
 # de 1.000 millones sin presupuesto con que compararlo, es casi siempre un
 # error al teclearlo (comas, céntimos o IVA). No se borra: se marca y se deja
 # fuera de las sumas.
-FACTOR_SOSPECHOSO = 10
+FACTOR_SOSPECHOSO = 5
+MAXIMO_MENOR = 60_500      # 50.000 €, el límite más alto (investigación), con IVA
+LISTADO = r"(relaci[oó]n?|listado|llistat) (de |dels? )?(los )?contrat\w* men|^contratos menores"
 TECHO_SIN_PRESUPUESTO = 1e9
 MINIMO_CREIBLE = 0.10  # por debajo del 10 % del presupuesto es un precio unitario o simbólico
 
@@ -130,14 +132,55 @@ def dim_territorio(spark: SparkSession) -> DataFrame:
             .select(F.col("codigo").alias("nuts"), F.col("nombre").alias("provincia"), "ccaa", "comunidad"))
 
 
+def revisar_importe():
+    """Devuelve (es_menor, motivo): si se publicó como contrato menor y, cuando
+    el importe no puede ser el de un contrato, por qué. No cambia ningún dato."""
+    presupuesto, estimado, importe = F.col("presupuesto_sin_iva"), F.col("importe_estimado"), F.col("importe_resultado_sin_iva")
+    # El presupuesto a veces es de un año y el importe, de todo el contrato: se
+    # compara con el mayor de los dos, presupuesto y valor estimado. En ventas y
+    # concesiones se puja al alza, así que se admite más margen.
+    techo = F.greatest(F.when(presupuesto > 0, presupuesto), F.when(estimado > 0, estimado))
+    factor = F.when(F.col("tipo_contrato").isin("1", "2", "3"), FACTOR_SOSPECHOSO).otherwise(FACTOR_SOSPECHOSO * 2)
+    declarado = F.coalesce((F.col("procedimiento") == "6") | (F.col("fuente") == "menores"), F.lit(False))
+    # Ninguna ley permite un contrato menor tan grande. Las obras de emergencia
+    # publicadas como menores son reales y se dejan como las declaró el órgano;
+    # el resto son erratas o listados trimestrales en una sola entrada.
+    enorme = declarado & F.coalesce(importe > MAXIMO_MENOR, F.lit(False))
+    emergencia = F.lower("objeto").contains("emergenc")
+    listado = declarado & (importe > config.UMBRAL_MENOR["otros"]) & F.lower("objeto").rlike(LISTADO)
+    motivo = (F.when(importe > techo * factor, "supera_presupuesto")
+              .when(~F.coalesce(presupuesto > 0, F.lit(False)) & (importe > TECHO_SIN_PRESUPUESTO), "sin_presupuesto")
+              .when(listado, "listado_menores")
+              .when(enorme & ~F.coalesce(emergencia, F.lit(False)), "menor_imposible"))
+    return declarado, motivo
+
+
+def marcos_con_derivados(filas: DataFrame) -> DataFrame:
+    """Lotes de acuerdos marco cuyo dinero ya está en sus contratos derivados.
+
+    El importe de un acuerdo marco es un tope; lo que se gasta son los
+    contratos basados en él, que se publican aparte. Sumar los dos cuenta el
+    dinero dos veces. No hay un enlace entre ambos, así que se exige que el
+    mismo órgano haya adjudicado después un contrato basado a un ganador del lote.
+    """
+    derivados = (filas.where("sistema = '3'").groupBy("org_clave", "clave")
+                 .agg(F.max("fecha_adjudicacion").alias("ultimo")))
+    return (filas.where("sistema = '1'").join(derivados, ["org_clave", "clave"])
+            .where("ultimo >= fecha_adjudicacion").select("id_entrada", "lote").distinct()
+            .withColumn("marco_con_derivados", F.lit(True)))
+
+
 def hechos_adjudicacion(spark: SparkSession, organismos: DataFrame) -> DataFrame:
     a = _plata(spark, "adjudicaciones")
     m = _plata(spark, "empresa_por_adjudicacion")
     claves = ["id_entrada", "lote", "adj_id", "adj_nombre"]
     a = a.join(m.select(*claves, "clave"),
                [a[c].eqNullSafe(m[c]) for c in claves], "left").drop(*[m[c] for c in claves])
-    exp = _plata(spark, "expedientes").select("id_entrada", "actualizado")
+    exp = _plata(spark, "expedientes").select("id_entrada", "actualizado", "sistema")
     a = a.join(exp, "id_entrada", "left")
+    marcos = marcos_con_derivados(
+        a.where(F.col("sistema").isin("1", "3") & F.col("resultado").isin(*config.ADJUDICADO) & F.col("clave").isNotNull()))
+    a = a.join(marcos, ["id_entrada", "lote"], "left")
 
     # Versión del órgano vigente en la fecha de adjudicación.
     momento = F.coalesce(F.col("fecha_adjudicacion").cast("timestamp"), F.col("actualizado"))
@@ -152,8 +195,9 @@ def hechos_adjudicacion(spark: SparkSession, organismos: DataFrame) -> DataFrame
 
     presupuesto = F.col("presupuesto_sin_iva")
     importe = F.col("importe_resultado_sin_iva")
-    sospechoso = (F.when(presupuesto > 0, importe > presupuesto * FACTOR_SOSPECHOSO)
-                  .otherwise(importe > TECHO_SIN_PRESUPUESTO))
+    es_menor, motivo = revisar_importe()
+    a = a.withColumn("es_menor", es_menor).withColumn("motivo_sospecha", motivo)
+    sospechoso = F.col("motivo_sospecha").isNotNull()
     return a.select(
         "id_entrada", "expediente", "lote", "fuente",
         F.date_format("fecha_adjudicacion", "yyyyMMdd").cast("int").alias("fecha_adjudicacion_key"),
@@ -164,15 +208,18 @@ def hechos_adjudicacion(spark: SparkSession, organismos: DataFrame) -> DataFrame
         F.substring("cpv", 1, 8).alias("cpv"), F.substring("cpv", 1, 2).alias("division_cpv"),
         F.substring("nuts", 1, 5).alias("nuts"),
         "tipo_contrato", "procedimiento", "resultado",
-        ((F.col("procedimiento") == "6") | (F.col("fuente") == "menores")).alias("es_menor"),
+        "es_menor",
         "ofertas", "ofertas_pyme", "adjudicatario_pyme", "ofertas_anormales", "n_adjudicatarios",
         "presupuesto_sin_iva", "importe_sin_iva",
-        "ganadores_lote", "importe_repartido",
+        "ganadores_lote", "importe_repartido", "errata",
+        F.coalesce("marco_con_derivados", F.lit(False)).alias("marco_con_derivados"),
         # Solo con un ganador por lote y sin importes simbólicos: los precios
         # unitarios (0,01 €) y los acuerdos marco parecerían rebajas del 100 %.
-        F.when((presupuesto > 0) & (importe >= presupuesto * MINIMO_CREIBLE) & (F.col("ganadores_lote") == 1) & ~sospechoso,
+        # Una oferta no puede superar el presupuesto: si lo hace, uno de los dos
+        # datos está mal (o es una venta) y no hay rebaja que medir.
+        F.when((presupuesto > 0) & importe.between(presupuesto * MINIMO_CREIBLE, presupuesto * 1.01) & (F.col("ganadores_lote") == 1) & ~sospechoso,
                F.round(1 - importe / presupuesto, 4)).alias("baja"),
-        F.coalesce(sospechoso, F.lit(False)).alias("importe_sospechoso"))
+        sospechoso.alias("importe_sospechoso"), "motivo_sospecha")
 
 
 def hechos_licitacion(spark: SparkSession) -> DataFrame:

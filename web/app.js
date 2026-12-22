@@ -172,7 +172,7 @@ function consulta() {
     const ranking = r.ranking ? `<ol class="ranking">${r.ranking.map(x =>
       `<li><span>${esc(x.nombre)}</span><b>${euros(x.importe)}</b></li>`).join("")}</ol>` : "";
     const ficha = x => `<li><b>${euros(x.importe)}</b><div>${esc(x.objeto.length < 160 ? x.objeto : x.objeto.replace(/\s+\S*$/, "") + "…")}<span class="detalle">${
-      [x.organismo, x.empresa && `a ${x.empresa}`, fechaCorta(x.fecha), x.ofertas ? `${num(x.ofertas)} ${x.ofertas === 1 ? "oferta" : "ofertas"}` : ""]
+      [x.organismo, depende(x.depende), x.empresa && `a ${x.empresa}`, fechaCorta(x.fecha), x.ofertas ? `${num(x.ofertas)} ${x.ofertas === 1 ? "oferta" : "ofertas"}` : ""]
         .filter(Boolean).map(esc).join(" · ")} <span data-ficha="${x.i}">${enlace(x.enlace, "Ver ficha")}</span></span></div></li>`;
     const visibles = 4, mas = r.filas.length > visibles;
     nodo.innerHTML = `<p>${esc(r.texto)}</p>${ranking}${r.filas.length ? `<ul class="fichas">${r.filas.slice(0, visibles).map(ficha).join("")}</ul>` : ""}${
@@ -346,7 +346,7 @@ function sectores(lista) {
   }));
 }
 
-// VIII. Anexo
+// XI. Anexo
 function anexo(cal, r) {
   const t = cal.tablas, n = k => num(t[k] ?? 0);
   const gb = cal.zip_bytes / 1e9;
@@ -363,23 +363,66 @@ function anexo(cal, r) {
     { titulo: "Valor", clase: "num", valor: f => num(f.valor, f.valor % 1 ? 2 : 0) },
     { titulo: "", clase: "num", valor: f => `<span class="estado ${f.ok ? "ok" : "fallo"}">${f.ok ? "CORRECTO" : (f.nivel === "error" ? "FALLO" : "AVISO")}</span>` },
   ], cal.comprobaciones, 50);
+}
+
+// VIII, IX y X. Casos revisados a mano (casos.json) y erratas detectadas
+const captura = c => `<a class="ampliar" href="capturas/${c.imagen}.webp" target="_blank" title="Ver la captura a tamaño completo"><img src="capturas/${c.imagen}.webp" width="${c.ancho}" height="${c.alto}" loading="lazy" alt="Captura de la ficha oficial: ${esc(c.titulo)}"></a>`;
+
+const CLASES = {
+  iva: ["El IVA está incluido en la casilla «sin IVA»", "El importe sin IVA es, al céntimo, el presupuesto con IVA."],
+  supera_presupuesto: ["Más de cinco veces el presupuesto", "También supera cinco veces el valor estimado (diez, en ventas y concesiones)."],
+  menor_imposible: ["Contrato menor por encima de cualquier límite legal", "O el importe está mal, o no era un contrato menor. Algunos son obras urgentes, como las de la DANA, publicadas como menores."],
+  coma: ["Justo cien veces el presupuesto", "Se perdió la coma de los céntimos."],
+  nif_organo: ["El ganador lleva el NIF del propio organismo", "Se puso el del que paga en lugar del que cobra."],
+  listado_menores: ["Muchos contratos en una sola línea", "Relaciones trimestrales de contratos menores publicadas como si fueran uno."],
+  sin_presupuesto: ["Techo de un acuerdo marco repetido", "Cada ganador figura con el máximo de todo el acuerdo. No es una errata, pero sumarlos no tiene sentido."],
+};
+
+function casos(c, erratas) {
+  $("l-atencion").innerHTML = c.atencion.map(x => `<article class="caso">
+    <div><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p><p class="contexto"><b>A tener en cuenta.</b> ${esc(x.contexto)}</p></div>
+    <div><dl>${x.datos.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}
+      <dt>Fichas oficiales</dt><dd>${x.enlaces.map(([t, u]) => enlace(u, esc(t))).join("<br>")}</dd></dl></div>
+  </article>`).join("");
+
+  const prueba = x => x.imagen ? captura(x)
+    : `<dl class="transcripcion">${x.ficha.map(([a, b, mal]) => `<dt>${esc(a)}</dt><dd>${mal ? `<mark>${esc(b)}</mark>` : esc(b)}</dd>`).join("")}</dl>`;
+  $("l-erratas").innerHTML = c.erratas.map((x, i) => `<article class="caso errata"${i >= 6 ? " hidden" : ""}>
+    <div><h3>${esc(x.titulo)}</h3><p>${esc(x.falla)}</p>
+      <dl><dt>Dónde</dt><dd>${esc(x.donde)}</dd><dt>Adjudicatario</dt><dd>${esc(x.gana)}</dd></dl></div>
+    <figure>${prueba(x)}<figcaption>${x.imagen ? "Captura" : "Transcripción literal"} de la ficha oficial. ${enlace(x.enlace, "Comprobar en la ficha")}</figcaption></figure>
+  </article>`).join("");
+  $("nota-erratas").textContent = `Fichas consultadas el ${c.revisado}. Las capturas solo recortan la parte que interesa; la línea de puntos indica que se ha saltado texto. ` +
+    "La Plataforma de Contratación del Estado no permite capturas automáticas: sus fichas se transcriben palabra por palabra, con el error subrayado. Si el organismo corrige el anuncio, el enlace mostrará ya el dato bueno.";
+  $("mas-erratas").onclick = e => { document.querySelectorAll(".errata[hidden]").forEach(a => a.hidden = false); e.target.hidden = true; };
+
+  $("l-curiosidades").innerHTML = c.curiosidades.map(x => `<article><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p>${
+    x.imagen ? captura(x) : ""}${x.enlace ? `<p class="pie">${enlace(x.enlace, "Ficha oficial")}</p>` : ""}</article>`).join("");
+
+  tabla("t-clases", [
+    { titulo: "Qué pasa", clase: "nombre", valor: f => `${CLASES[f.clase][0]}<span class="detalle">${CLASES[f.clase][1]}</span>` },
+    { titulo: "Adjudicaciones", clase: "num", valor: f => num(f.n) },
+    { titulo: "Importe publicado", clase: "num", valor: f => euros(f.importe) },
+    { titulo: "En las sumas", clase: "num", valor: f => f.clase === "iva" || f.clase === "nif_organo" ? "se incluye" : "se aparta" },
+  ], erratas.clases.filter(f => CLASES[f.clase]));
   tabla("t-sospechosos", [
-    { titulo: "Órgano y expediente", clase: "nombre", valor: f => `${esc(f.organismo)}<span class="detalle">${esc(f.expediente)}</span>` },
-    { titulo: "Presupuesto", clase: "num", valor: f => euros(f.presupuesto_sin_iva) },
-    { titulo: "Adjudicado", clase: "num", valor: f => euros(f.importe_sin_iva) },
-  ], cal.sospechosos, 10);
+    { titulo: "Órgano y contrato", clase: "nombre", valor: f => `${enlace(f.enlace, esc(recortar(f.objeto, 110)))}<span class="detalle">${esc([f.organismo, depende(f.jerarquia)].filter(Boolean).join(" · "))}</span>` },
+    { titulo: "Adjudicatario", clase: "nombre", valor: f => esc(f.empresa ?? "—") },
+    { titulo: "Presupuesto", clase: "num", valor: f => euros(f.presupuesto_sin_iva || f.importe_estimado) },
+    { titulo: "Publicado", clase: "num", valor: f => euros(f.importe_sin_iva) },
+  ], erratas.casos, 12);
 }
 
 async function main() {
   consulta();
-  const [r, mensual, emp, may, conc, comp, umb, rep, prov, sec, cal] = await Promise.all(
+  const [r, mensual, emp, may, conc, comp, umb, rep, prov, sec, cal, err, cas] = await Promise.all(
     ["resumen", "mensual", "empresas", "mayores", "concentracion", "competencia", "umbral_menor",
-      "menores_repetidos", "provincias", "sectores", "calidad"].map(n => cargar(n)));
+      "menores_repetidos", "provincias", "sectores", "calidad", "erratas", "../casos"].map(n => cargar(n)));
   const pintar = () => {
     resumen(r, mensual); concentracion(conc); competencia(comp, r); umbral(umb); sectores(sec);
   };
   pintar();
-  empresas(emp); mayores(may); repetidos(rep); anexo(cal, r);
+  empresas(emp); mayores(may); repetidos(rep); anexo(cal, r); casos(cas, err);
   let medida = "importe";
   mapa(prov, medida);
   document.querySelectorAll(".selector button").forEach(b => b.onclick = () => {

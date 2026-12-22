@@ -7,6 +7,7 @@ una forma comparable. La unión de empresas se hace después en plata.py.
 """
 from __future__ import annotations
 
+import difflib
 import re
 import unicodedata
 
@@ -33,9 +34,17 @@ def normalizar_nif(valor: str | None) -> str | None:
     return v or None
 
 
+def es_relleno(nif: str) -> bool:
+    """NIF inventados para rellenar la casilla: A00000000, XXXXXXXXX,
+    99999999R, 12345678Z… Algunos tienen el dígito de control correcto."""
+    cuerpo = nif[1:-1] if len(nif) > 3 else nif
+    cifras = re.sub(r"\D", "", nif)
+    return len(set(cuerpo)) == 1 or len(cifras) < 2 or cifras.startswith("12345678")
+
+
 def tipo_nif(nif: str | None) -> str:
     """'empresa', 'persona' (DNI o NIE), 'extranjero' o 'invalido'."""
-    if not nif:
+    if not nif or es_relleno(nif):
         return "invalido"
     if re.fullmatch(r"\d{8}[A-Z]", nif):
         return "persona" if _LETRAS_DNI[int(nif[:8]) % 23] == nif[8] else "invalido"
@@ -79,6 +88,12 @@ _FORMAS = [
 ]
 
 
+_SOLO_FORMA = {forma for _, forma in _FORMAS}
+_FORMA_SOCIETARIA = r"\b(?:SLL|SLU|SL|SAU|SA|SCOOP|SLP|SAS|GMBH)\b"
+_VACIAS = set("""DE DEL LA LAS LOS EL Y E I EN PARA CON SME ESPANA SPAIN IBERICA IBERIA SERVICIOS SERVEIS SERVICES GRUPO GROUP
+SOCIEDAD EMPRESA COMPANIA CIA UNIPERSONAL SUCURSAL INTERNACIONAL SOLUCIONES GESTION CENTRO GENERAL GENERALES""".split()) | _SOLO_FORMA
+
+
 def normalizar_nombre(nombre: str | None) -> str | None:
     """Mayúsculas, sin tildes ni puntuación y con la forma jurídica abreviada."""
     if not nombre:
@@ -89,7 +104,9 @@ def normalizar_nombre(nombre: str | None) -> str | None:
     n = re.sub(r"\s+", " ", n).strip()
     for patron, forma in _FORMAS:
         n = re.sub(patron, forma, n)
-    return re.sub(r"\s+", " ", n).strip() or None
+    n = re.sub(r"\s+", " ", n).strip()
+    # "S.A." o "Sociedad Limitada" a secas no identifican a nadie.
+    return None if n in _SOLO_FORMA else n or None
 
 
 def es_ute(nif: str | None, nombre: str | None) -> bool:
@@ -97,6 +114,40 @@ def es_ute(nif: str | None, nombre: str | None) -> bool:
         return True
     n = normalizar_nombre(nombre) or ""
     return n.startswith("UTE ") or n.endswith(" UTE") or " UTE " in n
+
+
+def _propias(nombre: str) -> set[str]:
+    """Palabras que distinguen a una empresa de otra."""
+    return {p for p in nombre.split() if len(p) > 2 and p not in _VACIAS}
+
+
+def es_conjunta(nombre: str | None) -> bool:
+    """El nombre es de una UTE o el de varias empresas a la vez: "URBASER, S.A.
+    - VALORIZA, S.A.". Lo que va entre paréntesis suele ser un nombre comercial
+    y "antes X, S.L.", un nombre antiguo: no son otra empresa."""
+    if es_ute(None, nombre):
+        return True
+    nombre = re.sub(r"\(.*?(\)|$)", " ", nombre or "")
+    if re.search(r"\b(antes|antigu[ao]|anteriormente|extinguida|denominada|absorbida|fusionada|formerly)\b", nombre, re.I):
+        return False
+    trozos = [_propias(t) for t in re.split(_FORMA_SOCIETARIA, normalizar_nombre(nombre) or "")]
+    formas = len(trozos) - 1
+    con_nombre = [t for t in trozos[:-1] if t]
+    return formas >= 2 and len(con_nombre) >= 2 and not (con_nombre[0] & con_nombre[1])
+
+
+def nombres_parecidos(a: str | None, b: str | None) -> bool:
+    """Si dos nombres normalizados pueden ser de la misma empresa: comparten una
+    palabra propia, uno son las siglas del otro o se escriben casi igual."""
+    if not a or not b:
+        return True
+    if _propias(a) & _propias(b):
+        return True
+    juntos = [re.sub(_FORMA_SOCIETARIA + r"| ", "", n) for n in (a, b)]
+    siglas = ["".join(p[0] for p in re.sub(_FORMA_SOCIETARIA, "", n).split() if p not in ("DE", "DEL", "LA", "Y", "E")) for n in (a, b)]
+    if juntos[0] in siglas[1:] or juntos[1] in siglas[:1]:
+        return True
+    return difflib.SequenceMatcher(None, *juntos).ratio() > 0.6
 
 
 # Nombres de pila frecuentes: sirven para reconocer a un autónomo que se

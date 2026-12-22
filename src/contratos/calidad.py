@@ -14,8 +14,9 @@ from datetime import datetime
 
 from pyspark.sql import SparkSession, Window, functions as F
 
-from . import config
+from . import config, nif
 from .exportar import analizables, con_importe
+from .oro import MAXIMO_MENOR
 from .spark import ruta
 
 
@@ -124,6 +125,33 @@ def comprobaciones(spark: SparkSession) -> list[Comprobacion]:
     nueva("importe_repetido_lote", "oro/hechos_adjudicacion", "error",
           "Lotes con varios ganadores que suman más que su presupuesto sin haberse repartido",
           lotes.where((F.col("suma") > F.col("pres") * 1.051) & ~F.col("repartido")).count())
+    # El ganador tiene que ser quien dice el anuncio.
+    m = _t(spark, config.PLATA, "empresa_por_adjudicacion")
+    nombres = m.select("adj_nombre", "clave", "metodo").groupBy("adj_nombre", "clave").agg(F.count("*").alias("n"))
+    es_ute = F.udf(lambda n: nif.es_ute(None, n), "boolean")
+    nueva("ute_a_nombre_de_un_socio", "plata/empresa_por_adjudicacion", "error",
+          "Adjudicaciones de una UTE asignadas a una sola de sus empresas",
+          nombres.where(~F.col("clave").startswith("U") & ~F.col("clave").startswith("NOMBRE:") & es_ute("adj_nombre"))
+          .agg(F.coalesce(F.sum("n"), F.lit(0))).first()[0])
+    relleno = F.udf(nif.es_relleno, "boolean")
+    nueva("nif_de_relleno", "oro/dim_empresa", "error",
+          "Empresas identificadas con un NIF de relleno, como A00000000",
+          emp.where(F.col("nif").isNotNull() & relleno("nif")).count())
+    nueva("ganadores_corregidos", "plata/empresa_por_adjudicacion", "aviso",
+          "Adjudicaciones con el NIF de otra empresa, asignadas a la que nombra el anuncio",
+          m.where(F.col("metodo").isin("conjunta", "nif_ajeno")).count(), 1_000_000)
+    nueva("menores_imposibles", "oro/hechos_adjudicacion", "aviso",
+          "Obras de emergencia publicadas como contratos menores",
+          h.where(F.col("es_menor") & ~F.col("importe_sospechoso") & (F.col("importe_sin_iva") > MAXIMO_MENOR)).count(), 1_000_000)
+    nueva("marcos_con_derivados", "oro/hechos_adjudicacion", "aviso",
+          "Adjudicaciones de acuerdos marco cuyo dinero se cuenta en sus contratos derivados",
+          h.where("marco_con_derivados").count(), 1_000_000)
+    nueva("rebajas_imposibles", "oro/hechos_adjudicacion", "error",
+          "Rebajas sobre el presupuesto fuera de lo posible (menos del -1 % o más del 90 %)",
+          h.where(~F.col("baja").between(-0.0101, 0.9001)).count(), 0)
+    nueva("erratas_demostrables", "oro/hechos_adjudicacion", "aviso",
+          "Erratas del anuncio: IVA incluido en la casilla sin IVA, importe por cien o NIF del propio órgano",
+          h.where(F.col("errata").isNotNull()).count(), 1_000_000)
     nueva("ofertas_pyme_incoherentes", "oro/hechos_adjudicacion", "aviso",
           "Adjudicaciones con más ofertas de pymes que ofertas en total",
           h.where(F.col("ofertas_pyme") > F.col("ofertas")).count(), 1_000_000)
