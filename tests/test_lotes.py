@@ -143,11 +143,37 @@ def test_revisar_importe(spark):
 def test_marcos_con_derivados(spark):
     from datetime import date
     from contratos.oro import marcos_con_derivados
-    filas = [  # expediente, lote, órgano, ganador, sistema, fecha
-        ("marco", "1", "Madrid", "A", "1", date(2024, 6, 13)), ("marco", "1", "Madrid", "B", "1", date(2024, 6, 13)),
-        ("marco", "2", "Madrid", "C", "1", date(2024, 6, 13)), ("basado", "0", "Madrid", "A", "3", date(2024, 9, 26)),
+    junio, luego = date(2024, 6, 13), date(2024, 9, 26)
+    filas = [  # expediente, lote, órgano, NIF del órgano, ganador, sistema, cpv, título, fecha
+        ("marco", "1", "Madrid", "P1", "A", "1", "45", "Obras", junio), ("marco", "1", "Madrid", "P1", "B", "1", "45", "Obras", junio),
+        ("marco", "2", "Madrid", "P1", "C", "1", "45", "Obras", junio), ("basado", "0", "Madrid", "P1", "A", "3", "45", "Obras", luego),
         # Un contrato anterior al marco es de otro marco; y el de otro órgano, también.
-        ("nuevo", "0", "Madrid", "A", "1", date(2025, 1, 1)), ("ajeno", "0", "Sevilla", "A", "1", date(2024, 1, 1)),
+        ("nuevo", "0", "Madrid", "P1", "A", "1", "45", "Obras", date(2025, 1, 1)), ("ajeno", "0", "Sevilla", "P2", "A", "1", "45", "Obras", date(2024, 1, 1)),
+        # Lo firma otro departamento del mismo ayuntamiento, para el mismo tipo de compra.
+        ("luces", "1", "Pleno de Málaga", "P3", "X", "1", "31", "Luces", junio), ("luces24", "0", "Distrito 6", "P3", "X", "3", "31", "Luces", luego),
+        ("papel", "1", "Pleno de Málaga", "P3", "X", "1", "30", "Papel", junio),
+        # No se declara como marco, pero lo dice el título.
+        ("titulo", "1", "Pleno de Málaga", "P3", "X", "0", "31", "Acuerdo Marco para figuras 3D", junio),
+        ("suelto", "1", "Pleno de Málaga", "P3", "X", "0", "31", "Figuras 3D", junio),
+        ("pedido", "1", "Pleno de Málaga", "P3", "X", "0", "31", "Contrato basado en acuerdo marco", junio),
     ]
-    df = spark.createDataFrame(filas, "id_entrada string, lote string, org_clave string, clave string, sistema string, fecha_adjudicacion date")
-    assert [(f.id_entrada, f.lote) for f in marcos_con_derivados(df).collect()] == [("marco", "1")]
+    df = spark.createDataFrame(filas, "id_entrada string, lote string, org_clave string, org_nif string, clave string, sistema string, "
+                                      "cpv string, objeto string, fecha_adjudicacion date")
+    assert sorted((f.id_entrada, f.lote) for f in marcos_con_derivados(df).collect()) == [("luces", "1"), ("marco", "1"), ("titulo", "1")]
+
+
+def test_publicados_dos_veces(spark):
+    from datetime import date
+    from contratos.oro import publicados_dos_veces
+    d, central = date(2026, 6, 29), "Dirección General de Racionalización y Centralización de la Contratación"
+    filas = [  # id, expediente, órgano, nombre, ganador, importe, título, fecha, procedimiento
+        ("central", "CEA1/2026", "C", central, "A", 7364512.37, "Licencias", d, "1"), ("comprador", "2026/862E", "M", "Ministerio", "A", 7364512.37, "Licencias", d, "1"),
+        ("solo", "CEA2/2026", "C", central, "A", 555.55e3, "Licencias", d, "1"),
+        ("redondo", "CEA3/2026", "C", central, "A", 100000.0, "Redes", d, "1"), ("otro", "9/2026", "M", "Ministerio", "A", 100000.0, "Coches", d, "1"),
+        ("v1", "3879/2025", "S", "Ayuntamiento", "B", 2350000.0, "Obras", d, "1"), ("v2", "3879 / 2025", "S", "Ayuntamiento", "B", 2350000.0, "Obras", d, "1"),
+        ("fase2", "3879/2025", "S", "Ayuntamiento", "B", 2350000.0, "Obras, fase 2", d, "1"),
+        ("m1", "7/2025", "S", "Ayuntamiento", "B", 2000.0, "Curso", d, "6"), ("m2", "7/2025", "S", "Ayuntamiento", "B", 2000.0, "Curso", d, "6"),
+    ]
+    df = spark.createDataFrame([(*f, "0", "perfiles") for f in filas], "id_entrada string, expediente string, org_clave string, org_nombre string, clave string, "
+                               "importe_resultado_sin_iva double, objeto string, fecha_adjudicacion date, procedimiento string, lote string, fuente string")
+    assert sorted(f.id_entrada for f in publicados_dos_veces(df).collect()) == ["central", "v1"]

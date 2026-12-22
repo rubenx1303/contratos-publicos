@@ -56,7 +56,7 @@ def nombre_claro():
 
 def con_importe(h: DataFrame) -> DataFrame:
     """Adjudicaciones efectivas (adjudicado o formalizado) con importe creíble."""
-    return h.where(F.col("resultado").isin(*config.ADJUDICADO) & ~F.col("importe_sospechoso")
+    return h.where(F.col("resultado").isin(*config.ADJUDICADO) & ~F.col("importe_sospechoso") & ~F.col("repetida")
                    & F.col("importe_sin_iva").isNotNull())
 
 

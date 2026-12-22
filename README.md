@@ -24,17 +24,17 @@ Datos de enero de 2024 a noviembre de 2026:
 
 | | |
 |---|---|
-| Contratos y lotes adjudicados | **2.154.659**, por **245.290 M€** sin IVA |
+| Contratos y lotes adjudicados | **2.153.007**, por **243.420 M€** sin IVA |
 | Adjudicatarios distintos | 293.324 empresas y autónomos |
 | Órganos de contratación | 18.325 |
 | Contratos menores | 1.418.221, por 6.084 M€ |
 | Contratos no menores con **una sola oferta** | **43 %** (37 % en los procedimientos abiertos) |
 | Rebaja sobre el presupuesto con una oferta / con más de diez | **4,5 %** / **26,0 %** |
-| Procedimiento negociado sin publicidad | 91 % con una sola oferta, 42.900 M€ |
+| Procedimiento negociado sin publicidad | 91 % con una sola oferta, 42.100 M€ |
 | Servicios menores en el último 5 % antes de 15.000 € | **3,3 veces** más que en el 5 % anterior |
 | Obras menores en el último 5 % antes de 40.000 € | **3,5 veces** más que en el 5 % anterior |
 | Menores repetidos (mismo órgano, empresa, año y objeto, por encima del límite) | 12.066 casos, 103.089 contratos, 626 M€ |
-| Órganos con gasto muy concentrado (índice > 2.500) | 424 de 4.533 |
+| Órganos con gasto muy concentrado (índice > 2.500) | 425 de 4.531 |
 
 ![El umbral del contrato menor](docs/img/umbral-menor.png)
 
@@ -117,14 +117,15 @@ Tiempos en un portátil, con 6 núcleos y 9 GB para el contenedor: la descarga t
 - **XML que el lector de Spark no entiende.** CODICE usa prefijos (`cbc:`, `cac:`) declarados solo en la cabecera del fichero ATOM, no en cada `<entry>`. Al leer las entradas por separado, el lector XML nativo de Spark devolvía nulos. Se quitan los prefijos y se interpreta en Python.
 - **El mismo expediente, muchas veces.** Cada cambio de estado publica una entrada nueva, y los ZIP mensuales traen expedientes antiguos que se han actualizado. Las 4,36 millones de entradas son 2,26 millones de expedientes, y algunas versiones idénticas aparecen en dos ZIP distintos.
 - **Una empresa, 311 nombres.** «Telefónica Soluciones de Informática y Comunicaciones de España» aparece escrita de 311 formas: con y sin tildes, «S.A.U.», «SAU», «Sociedad Anónima Unipersonal», con puntos sueltos. 110.536 empresas tienen al menos dos variantes y 7.071 tienen diez o más.
-- **Una fuente entera que desaparecía.** Las plataformas autonómicas no rellenan la fecha de adjudicación, solo la de formalización del contrato. Al filtrar por fecha se perdían 193.000 adjudicaciones, entre ellas la mayoría de las de Cataluña y el País Vasco, y ninguna comprobación lo veía porque cada tabla estaba bien por separado. Ahora se usa la fecha de formalización si falta la otra, y una comprobación falla si alguna fuente no llega a los indicadores.
+- **Una fuente entera que desaparecía.** Las plataformas autonómicas no rellenan la fecha de adjudicación, solo la de formalización del contrato. Al filtrar por fecha se perdían 192.000 adjudicaciones, entre ellas la mayoría de las de Cataluña y el País Vasco, y ninguna comprobación lo veía porque cada tabla estaba bien por separado. Ahora se usa la fecha de formalización si falta la otra, y una comprobación falla si alguna fuente no llega a los indicadores.
 - **Acuerdos marco contados varias veces.** Cuando un acuerdo marco tiene 20 ganadores, muchos órganos ponen el importe total a cada uno: 900 M€ se convertían en 18.000 M€. Si lo que suman los ganadores de un lote no cabe en su presupuesto, el importe común se cuenta una vez y se reparte. Afecta a 5.382 lotes.
 - **Rebajas del 99 %.** Algunos contratos se adjudican por precios unitarios o simbólicos, como 0,01 €, y parecían rebajas enormes. La rebaja solo se calcula con un ganador por lote y si el importe llega al 10 % del presupuesto. Con eso, la de los contratos con más de diez ofertas pasó del 59 % al 26 %.
 - **Adjudicatarios sin NIF.** Unas 74.000 adjudicaciones vienen sin un NIF válido. La mitad se asigna a la única empresa con NIF cuyo nombre normalizado coincide; en el resto, la empresa queda identificada por su nombre.
 - **Una UTE con el NIF de un socio.** El sistema de entrenamiento ITS-C del Ejército del Aire, 2.600 M€, lo ganó «UTE ITS-C», pero el anuncio trae el NIF de Airbus Defence and Space y parecía que lo ganaba Airbus sola. Pasaba en 2.540 adjudicaciones. Si el nombre es de una UTE, o de varias empresas a la vez, y el NIF no es de una UTE, gana la UTE: con su propio NIF si aparece en otro anuncio o, si no, con su nombre.
 - **NIF de otra empresa.** En 733 adjudicaciones el nombre es, sin duda, el de una empresa y el NIF el de otra, o el del propio órgano. Manda el nombre, pero solo si esa pareja casi no se repite: un NIF con dos nombres suele ser una empresa que ha cambiado de nombre, como Cepsa y Moeve.
 - **NIF de relleno.** `A00000000` o `XXXXXXXXX` pasaban por válidos (los ceros tienen bien el dígito de control) y juntaban a Urbaser, Dragados y Telefónica en una sola empresa. Ahora se descartan y cada una se identifica por su nombre.
-- **El marco y sus contratos.** Un acuerdo marco se publica con su importe máximo y después cada contrato basado en él con el suyo. Sumar los dos cuenta el dinero dos veces: 19.325 M€ en 12.829 lotes. No hay un enlace entre ellos en los datos, así que si el mismo órgano adjudica después un contrato basado a un ganador del marco, solo se suma este último.
+- **El marco y sus contratos.** Un acuerdo marco se publica con su importe máximo y después cada contrato basado en él con el suyo. Sumar los dos cuenta el dinero dos veces: 21.277 M€ en 14.665 lotes. No hay un enlace entre ellos en los datos, así que si después se adjudica un contrato basado a un ganador del marco, solo se suma este último. Tiene que hacerlo el mismo órgano, u otro de la misma entidad para el mismo tipo de compra: en Málaga, el marco de las luces lo firma la Junta de Gobierno y los contratos, cada distrito. Algunos marcos no se declaran como tales y se reconocen por el título.
+- **El mismo contrato, publicado dos veces.** Cuando un ministerio compra a través de la central de compras del Estado, muchas veces lo publican los dos, cada uno con su número de expediente. Otros órganos publican dos veces el mismo anuncio. Son 1.662 adjudicaciones por 374 M€ que se cuentan una vez: se reconocen por el mismo ganador, el mismo importe al céntimo y fechas próximas o el mismo expediente. Si hay duda, se dejan las dos.
 - **Importes con IVA en la casilla sin IVA.** En 11.554 adjudicaciones el importe «sin IVA» es, al céntimo, el presupuesto con IVA. Se señalan, pero no se corrigen: el importe se queda como lo publicó el órgano.
 - **Autónomos difíciles de reconocer.** Unos 12.200 adjudicatarios tienen nombre de persona, pero vienen sin NIF, con uno mal escrito o con uno extranjero, y alguno lleva el DNI dentro del nombre. Se anonimizan igual que los que traen DNI, y los DNI escritos en los textos se borran. La regla se apoya en los nombres de pila más frecuentes, así que alguno poco común puede escaparse.
 - **Nombres de relleno.** Hay adjudicatarios llamados literalmente «Empresa B…». Si la misma clave tiene también un nombre real, se usa el real.
@@ -132,7 +133,7 @@ Tiempos en un portátil, con 6 núcleos y 9 GB para el contenedor: la descarga t
 - **Contratos «menores» en el límite o por encima.** 11.419 contratos menores de servicios y suministros declaran 15.000 € o más y 292 obras, 40.000 € o más. Se cuentan como menores, porque es el procedimiento que declara el órgano, y no entran en el cálculo de cuántos quedan justo por debajo. Por encima de 60.500 € (el límite de investigación con IVA) ya no pueden serlo. Las obras de emergencia publicadas así se dejan como las declaró el órgano; el resto, erratas o listados de un trimestre entero en una sola entrada, queda fuera de las sumas.
 - **«265 ofertas».** Algunos órganos ponen el número de líneas del pedido donde va el de empresas. Otros declaran 833 o 900 para pedidos de unos miles de euros. Se dejan como están y por eso la competencia se mide por tramos, no con la media.
 - **Rebajas negativas.** Al dejar los importes como se publican, los contratos adjudicados por encima de su presupuesto hundían la rebaja media hasta el −9.800 %. Una oferta no puede superar el presupuesto, así que esas filas no miden ninguna rebaja: se excluyen, y una comprobación para el proceso si vuelve a salir una imposible.
-- **288 órganos que se llaman «Alcaldía».** O «Pleno», o «Presidencia». Las plataformas autonómicas no traen identificador ni NIF del órgano, así que la clave se construye con el nombre más sus órganos superiores. En la web, los nombres repetidos llevan entre paréntesis de quién dependen.
+- **126 órganos que se llaman «Alcaldía».** Y 196 que se llaman «Pleno». Las plataformas autonómicas no traen identificador ni NIF del órgano, así que la clave se construye con el nombre más sus órganos superiores. En la web, los nombres repetidos llevan entre paréntesis de quién dependen.
 - **Jerarquías al revés.** Los órganos superiores vienen anidados del más cercano al más general: la alcaldía dentro del ayuntamiento, este dentro de «Entidades locales» y así hasta «Sector Público». Se recorre la cadena y se invierte para leerla de lo general a lo concreto.
 - **Cambios falsos en la SCD tipo 2.** Las versiones de un expediente no siempre traen todos los datos del órgano. Comparando versión a versión, cada hueco parecía un cambio. Se hace una foto diaria por órgano con el valor más repetido y los huecos se rellenan con el último valor conocido.
 - **Un error propio cazado por la calidad.** `xxhash64(NULL)` en Spark no da nulo: da 42. Las adjudicaciones desiertas, que no tienen empresa, apuntaban todas a una empresa inexistente con clave 42. La comprobación de integridad referencial falló con 1.509 filas antes de exportar nada.
@@ -144,15 +145,15 @@ Tiempos en un portátil, con 6 núcleos y 9 GB para el contenedor: la descarga t
 
 Entiende preguntas como «¿quién gana más contratos de limpieza en Sevilla?», «obras de más de 20 millones» o, a continuación, «¿y en 2025?», y contesta con una frase, las cinco empresas u organismos con más importe y los contratos, cada uno con el enlace a su ficha oficial. También explica los conceptos de la web, como qué es un contrato menor.
 
-No usa ninguna API ni ningún modelo de lenguaje. Son reglas en JavaScript (`web/buscador.js`) que separan lo que se pregunta (quién gana, quién adjudica, cuánto, cuál es el mayor) de los filtros (palabras, años, importes, una sola oferta) y tienen en cuenta sinónimos y palabras en catalán y gallego. Como GitHub Pages no tiene base de datos, Spark exporta 172.700 contratos en un fichero por columnas con diccionarios, de 10 MB comprimido, que el navegador descarga con la primera pregunta. La búsqueda corre en un *web worker* y suele tardar menos de medio segundo.
+No usa ninguna API ni ningún modelo de lenguaje. Son reglas en JavaScript (`web/buscador.js`) que separan lo que se pregunta (quién gana, quién adjudica, cuánto, cuál es el mayor) de los filtros (palabras, años, importes, una sola oferta) y tienen en cuenta sinónimos y palabras en catalán y gallego. Como GitHub Pages no tiene base de datos, Spark exporta 171.879 contratos en un fichero por columnas con diccionarios, de 10 MB comprimido, que el navegador descarga con la primera pregunta. La búsqueda corre en un *web worker* y suele tardar menos de medio segundo.
 
 Tiene límites: solo están los contratos no menores desde 100.000 €, busca palabras y no significados, y si una combinación no existe prueba a quitar una palabra y lo dice.
 
 ## Calidad de datos
 
-`calidad.py` ejecuta 26 comprobaciones después de cada carga:
-- **Nivel error.** Si falla una, no se exporta nada: claves únicas, integridad referencial entre hechos y dimensiones, que cada órgano tenga una sola versión vigente y no haya huecos ni solapes entre versiones, importes negativos, entradas ilegibles, que ninguna fuente desaparezca por el camino que ningún importe se cuente dos veces en un mismo lote, que ninguna UTE quede a nombre de un socio y que no haya rebajas imposibles.
-- **Nivel aviso.** Solo se apuntan: NIF inválidos, fechas imposibles, CPV o provincias desconocidos, importes absurdos, erratas demostrables y ganadores cuyo NIF no es el suyo.
+`calidad.py` ejecuta 27 comprobaciones después de cada carga:
+- **Nivel error.** Si falla una, no se exporta nada: claves únicas, integridad referencial entre hechos y dimensiones, que cada órgano tenga una sola versión vigente y no haya huecos ni solapes entre versiones, importes negativos, entradas ilegibles, que ninguna fuente desaparezca por el camino, que ningún importe se cuente dos veces en un mismo lote, que ninguna UTE quede a nombre de un socio y que no haya rebajas imposibles.
+- **Nivel aviso.** Solo se apuntan: NIF inválidos, fechas imposibles, CPV o provincias desconocidos, importes absurdos, contratos publicados dos veces, erratas demostrables y ganadores cuyo NIF no es el suyo.
 
 El resultado de cada ejecución se guarda en una tabla Delta y la última aparece en el anexo de la web. Además, `tests/` tiene pruebas del lector de CODICE, de la validación de NIF, de la descarga y de cómo entiende las preguntas la web, que se ejecutan en GitHub Actions. Las del reparto de importes entre ganadores necesitan Spark y se pasan en local con `.\run.ps1 tests`.
 

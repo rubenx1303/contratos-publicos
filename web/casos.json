@@ -3,7 +3,7 @@
  "atencion": [
   {
    "titulo": "Veinte mil millones en un solo mes, siempre con una única oferta",
-   "texto": "En diciembre de 2025 la Dirección General de Armamento y Material adjudicó 47 contratos por 20.619 millones de euros. Son siete de cada diez euros de todo lo adjudicado ese mes en España. En los 47 se presentó una sola empresa.",
+   "texto": "En diciembre de 2025 la Dirección General de Armamento y Material adjudicó 46 contratos por 20.561 millones de euros. Son siete de cada diez euros de todo lo adjudicado ese mes en España. En los 46 se presentó una sola empresa.",
    "datos": [
     [
      "Quién adjudica",
@@ -19,14 +19,14 @@
     ],
     [
      "Quién gana",
-     "Indra, 4.361 millones · Airbus Helicopters España, 4.159 · UTE ATP Cadenas, 3.764 · UTE ITS-C, 2.600 · UTE ATP Ruedas, 2.220 · Airbus Defence and Space, 1.210"
+     "Indra, 4.303 millones · Airbus Helicopters España, 4.159 · UTE ATP Cadenas, 3.764 · UTE ITS-C, 2.600 · UTE ATP Ruedas, 2.220 · Airbus Defence and Space, 1.210"
     ],
     [
      "Cómo",
-     "44 de los 47, negociados sin publicidad: se invita a la empresa sin convocar un concurso abierto"
+     "43 de los 46, negociados sin publicidad: se invita a la empresa sin convocar un concurso abierto"
     ]
    ],
-   "contexto": "La ley permite negociar sin publicidad cuando solo una empresa puede suministrar algo o por razones de seguridad. Comparación: el mismo órgano adjudicó 610 millones en todo 2024.",
+   "contexto": "La ley permite negociar sin publicidad cuando solo una empresa puede suministrar algo o por razones de seguridad. Comparación: el mismo órgano adjudicó 549 millones en todo 2024. No se cuentan dos acuerdos marco, de 58 y 10 millones, porque su importe es un máximo.",
    "enlaces": [
     [
      "Artillería ATP Cadenas, 3.764 M€",
@@ -43,8 +43,8 @@
    ]
   },
   {
-   "titulo": "La publicidad institucional de Ceuta, en 375 contratos menores",
-   "texto": "Desde febrero de 2024 la Ciudad Autónoma ha comprado publicidad a los medios locales con 375 contratos menores que suman 5,43 millones de euros. Casi todos rondan los 14.960 euros; el límite legal del contrato menor es de 15.000. Solo el 18 de mayo de 2026 se firmaron 43, por 626.281 euros.",
+   "titulo": "La publicidad institucional de Ceuta, en 374 contratos menores",
+   "texto": "Desde febrero de 2024 la Ciudad Autónoma ha comprado publicidad a los medios locales con 374 contratos menores que suman 5,43 millones de euros. Casi todos rondan los 14.960 euros; el límite legal del contrato menor es de 15.000. Solo el 18 de mayo de 2026 se firmaron 43, por 626.281 euros.",
    "datos": [
     [
      "Quién adjudica",
@@ -134,7 +134,7 @@
     ],
     [
      "Quién gana",
-     "Autocares Julio Fernández, Castaño e Hijos y A. Martín Vizán, entre 14 transportistas"
+     "15 transportistas: un autónomo con 25 rutas · Autocares Julio Fernández, 12 · Anver 2018, 9 · Castaño e Hijos, 8 · A. Martín Vizán, 7"
     ],
     [
      "Cómo",
@@ -651,7 +651,7 @@
    "titulo": "Una factura que dice en el título lo que costó",
    "donde": "Alcaldía del Ayuntamiento de Fuente-Álamo (Albacete)",
    "gana": "Reciclajes Pozo Cañada, S.L.",
-   "falla": "El título habla de una factura de 3.450,55 € y el importe es de 3.136.413,64. Sin el 10 % de IVA, 3.450,55 € son 3.136,86: el mismo número con tres cifras de más.",
+   "falla": "El título habla de una factura de 3.450,55 € y el importe es de 3.136.413,64. Sin el 10 % de IVA, la factura serían unos 3.136 €: el importe publicado empieza por las mismas cifras, pero es mil veces mayor.",
    "ficha": [
     [
      "Objeto del contrato",
@@ -863,11 +863,11 @@
   },
   {
    "titulo": "14.999,99",
-   "texto": "3.461 contratos menores de servicios y suministros se cerraron en 14.999 o 14.999,99 euros exactos, a un paso del límite de 15.000."
+   "texto": "3.459 contratos menores de servicios y suministros se cerraron en 14.999 o 14.999,99 euros exactos, a un paso del límite de 15.000."
   },
   {
    "titulo": "Adjudicado en Año Nuevo",
-   "texto": "2.690 adjudicaciones llevan fecha del 1 de enero, 115 del día de Navidad y 15.971 cayeron en domingo."
+   "texto": "2.683 adjudicaciones llevan fecha del 1 de enero, 115 del día de Navidad y 15.953 cayeron en domingo."
   },
   {
    "titulo": "Los ibéricos de Paradores",

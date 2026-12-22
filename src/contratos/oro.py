@@ -27,6 +27,7 @@ FACTOR_SOSPECHOSO = 5
 MAXIMO_MENOR = 60_500      # 50.000 €, el límite más alto (investigación), con IVA
 LISTADO = r"(relaci[oó]n?|listado|llistat) (de |dels? )?(los )?contrat\w* men|^contratos menores"
 TECHO_SIN_PRESUPUESTO = 1e9
+TITULO_MARCO = r"^.{0,12}(acuerdo marco|acord marc|acordo marco)"   # no todos se declaran como tales
 MINIMO_CREIBLE = 0.10  # por debajo del 10 % del presupuesto es un precio unitario o simbólico
 
 
@@ -160,14 +161,44 @@ def marcos_con_derivados(filas: DataFrame) -> DataFrame:
 
     El importe de un acuerdo marco es un tope; lo que se gasta son los
     contratos basados en él, que se publican aparte. Sumar los dos cuenta el
-    dinero dos veces. No hay un enlace entre ambos, así que se exige que el
-    mismo órgano haya adjudicado después un contrato basado a un ganador del lote.
+    dinero dos veces. No hay un enlace entre ambos, así que se exige que después
+    se haya adjudicado un contrato basado a un ganador del lote: lo puede firmar
+    el mismo órgano u otro de la misma entidad (mismo NIF) y el mismo tipo de compra.
     """
-    derivados = (filas.where("sistema = '3'").groupBy("org_clave", "clave")
-                 .agg(F.max("fecha_adjudicacion").alias("ultimo")))
-    return (filas.where("sistema = '1'").join(derivados, ["org_clave", "clave"])
-            .where("ultimo >= fecha_adjudicacion").select("id_entrada", "lote").distinct()
-            .withColumn("marco_con_derivados", F.lit(True)))
+    titulo = F.lower(F.coalesce("objeto", F.lit("")))
+    declarado = F.coalesce(F.col("sistema") == "1", F.lit(False))
+    marco = declarado | (~F.coalesce(F.col("sistema") == "3", F.lit(False)) & titulo.rlike(TITULO_MARCO) & ~titulo.rlike("basad|basat|derivad"))
+    filas = filas.withColumn("division", F.substring("cpv", 1, 2)).withColumn("declarado", declarado).withColumn("marco", marco)
+    basados = filas.where("sistema = '3'")
+    encontrados = None
+    for claves, marcos in ((["org_clave", "clave"], filas.where("declarado")), (["org_nif", "division", "clave"], filas.where("marco"))):
+        ultimo = basados.groupBy(*claves).agg(F.max("fecha_adjudicacion").alias("ultimo"))
+        parte = marcos.join(ultimo, claves).where("ultimo >= fecha_adjudicacion").select("id_entrada", "lote")
+        encontrados = parte if encontrados is None else encontrados.union(parte)
+    return encontrados.distinct().withColumn("marco_con_derivados", F.lit(True))
+
+
+def publicados_dos_veces(filas: DataFrame) -> DataFrame:
+    """Adjudicaciones que repiten otra: mismo ganador e importe al céntimo.
+
+    Pasa cuando la central de compras del Estado y el organismo que compra
+    publican los dos el contrato (se queda el del comprador) y cuando un órgano
+    publica dos veces el mismo expediente (se queda el último).
+    """
+    central = F.coalesce(F.col("org_nombre").rlike("(?i)racionalizaci.n y centralizaci.n de la contrataci"), F.lit(False))
+    clave = ["id_entrada", "lote", "clave"]
+    filas = filas.where((F.col("importe_resultado_sin_iva") > 1000) & F.col("fecha_adjudicacion").isNotNull()).withColumn("central", central)
+    comprador = filas.where("not central").select(
+        F.col("clave").alias("c2"), F.col("importe_resultado_sin_iva").alias("i2"), F.col("fecha_adjudicacion").alias("f2"))
+    # Con un importe redondo podría ser casualidad.
+    compras = (filas.where("central and importe_resultado_sin_iva % 100 <> 0")
+               .join(comprador, (F.col("clave") == F.col("c2")) & (F.col("importe_resultado_sin_iva") == F.col("i2"))
+                     & (F.abs(F.datediff("fecha_adjudicacion", "f2")) <= 31), "left_semi").select(*clave))
+    mismo = Window.partitionBy("org_clave", F.regexp_replace(F.upper("expediente"), r"\W", ""), "lote", "clave", "objeto",
+                               "importe_resultado_sin_iva", "fecha_adjudicacion")
+    otra_vez = (filas.where("expediente is not null and objeto is not null and coalesce(procedimiento, '') <> '6' and fuente <> 'menores'")
+                .withColumn("ultima", F.max("id_entrada").over(mismo)).where("id_entrada <> ultima").select(*clave))
+    return compras.union(otra_vez).distinct().withColumn("repetida", F.lit(True))
 
 
 def hechos_adjudicacion(spark: SparkSession, organismos: DataFrame) -> DataFrame:
@@ -176,11 +207,11 @@ def hechos_adjudicacion(spark: SparkSession, organismos: DataFrame) -> DataFrame
     claves = ["id_entrada", "lote", "adj_id", "adj_nombre"]
     a = a.join(m.select(*claves, "clave"),
                [a[c].eqNullSafe(m[c]) for c in claves], "left").drop(*[m[c] for c in claves])
-    exp = _plata(spark, "expedientes").select("id_entrada", "actualizado", "sistema")
+    exp = _plata(spark, "expedientes").select("id_entrada", "actualizado", "sistema", "org_nombre")
     a = a.join(exp, "id_entrada", "left")
-    marcos = marcos_con_derivados(
-        a.where(F.col("sistema").isin("1", "3") & F.col("resultado").isin(*config.ADJUDICADO) & F.col("clave").isNotNull()))
-    a = a.join(marcos, ["id_entrada", "lote"], "left")
+    efectivas = a.where(F.col("resultado").isin(*config.ADJUDICADO) & F.col("clave").isNotNull())
+    a = a.join(marcos_con_derivados(efectivas), ["id_entrada", "lote"], "left")
+    a = a.join(publicados_dos_veces(efectivas), ["id_entrada", "lote", "clave"], "left")
 
     # Versión del órgano vigente en la fecha de adjudicación.
     momento = F.coalesce(F.col("fecha_adjudicacion").cast("timestamp"), F.col("actualizado"))
@@ -213,6 +244,7 @@ def hechos_adjudicacion(spark: SparkSession, organismos: DataFrame) -> DataFrame
         "presupuesto_sin_iva", "importe_sin_iva",
         "ganadores_lote", "importe_repartido", "errata",
         F.coalesce("marco_con_derivados", F.lit(False)).alias("marco_con_derivados"),
+        F.coalesce("repetida", F.lit(False)).alias("repetida"),
         # Solo con un ganador por lote y sin importes simbólicos: los precios
         # unitarios (0,01 €) y los acuerdos marco parecerían rebajas del 100 %.
         # Una oferta no puede superar el presupuesto: si lo hace, uno de los dos

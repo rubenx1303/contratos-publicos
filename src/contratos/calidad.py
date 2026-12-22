@@ -146,6 +146,9 @@ def comprobaciones(spark: SparkSession) -> list[Comprobacion]:
     nueva("marcos_con_derivados", "oro/hechos_adjudicacion", "aviso",
           "Adjudicaciones de acuerdos marco cuyo dinero se cuenta en sus contratos derivados",
           h.where("marco_con_derivados").count(), 1_000_000)
+    nueva("contratos_repetidos", "oro/hechos_adjudicacion", "aviso",
+          "Adjudicaciones publicadas dos veces (se cuentan una)",
+          h.where("repetida").count(), 1_000_000)
     nueva("rebajas_imposibles", "oro/hechos_adjudicacion", "error",
           "Rebajas sobre el presupuesto fuera de lo posible (menos del -1 % o más del 90 %)",
           h.where(~F.col("baja").between(-0.0101, 0.9001)).count(), 0)
