@@ -62,8 +62,22 @@ def test_es_ute(nif, nombre, ute):
     ("CARLOS PEREZ SL", False),
     ("JOSE MARTINEZ E HIJOS", False),
     ("Talleres Pérez", False),
+    ("Antonio Arbelo Arquitectos, S.L.P.", False),
+    ("Martin Baker Aircraft Company Ltd", False),
+    ("UTE ACCIONA - FERROVIAL", False),
+    ("PEREZ LOPEZ, NATALIA", True),
+    ("Manuel Pérez Sanz y Ana Ruiz Gil", True),
+    ("Obrador Pérez, DNI 12345678Z", True),
+    ("12345678Z", True),
     (None, False),
 ])
 def test_parece_persona(nombre, persona):
     from contratos.nif import parece_persona
     assert parece_persona(nombre) is persona
+
+
+def test_sin_dni():
+    from contratos.nif import sin_dni
+    assert sin_dni("Escultura de Ana Ruiz, DNI 12345678Z, en Calp") == "Escultura de Ana Ruiz, DNI (omitido), en Calp"
+    assert sin_dni("Piezas 82726015 y 12345678A") == "Piezas 82726015 y 12345678A"   # sin letra o con letra falsa
+    assert sin_dni(None) is None

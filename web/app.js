@@ -5,7 +5,7 @@ const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "
 
 const num = (x, d = 0) => x == null ? "—" :
   new Intl.NumberFormat("es-ES", { maximumFractionDigits: d, minimumFractionDigits: d, useGrouping: "always" }).format(x);
-const pct = (x, d = 0) => x == null ? "—" : `${num(100 * x, d)} %`;
+const pct = (x, d = 0) => x == null ? "—" : `${num(100 * x, d)}\u00a0%`;
 function euros(x) {
   if (x == null) return "—";
   const a = Math.abs(x);
@@ -28,9 +28,12 @@ const ABREVIADO = { "Ciudad Real": "C. Real", "Guadalajara": "Guadalaj.", "Eivis
 const estiloPlot = { fontFamily: "Public Sans, sans-serif", fontSize: "11px", background: "transparent", color: TINTA };
 const ancho = el => Math.max(320, el.clientWidth || 700);
 
-async function cargar(nombre) {
-  const r = await fetch(`datos/${nombre}.json`);
-  if (!r.ok) throw new Error(`No se pudo leer datos/${nombre}.json`);
+async function cargar(nombre, intentos = 3) {
+  // no-cache: pregunta al servidor si hay versión nueva; si no, usa la guardada.
+  const r = await fetch(`datos/${nombre}.json`, { cache: "no-cache" }).catch(() => null);
+  // Un corte breve de la conexión no debe dejar la página a medias.
+  if (!r && intentos > 1) { await new Promise(s => setTimeout(s, 400)); return cargar(nombre, intentos - 1); }
+  if (!r?.ok) throw new Error(`No se pudo leer datos/${nombre}.json`);
   return r.json();
 }
 
@@ -59,11 +62,11 @@ function resumen(r, mensual) {
   $("generado").textContent = `Datos procesados el ${new Date(r.generado).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}.`;
   $("entradilla").textContent =
     `Entre ${mes(r.desde)} y ${mes(r.hasta)}, el sector público español adjudicó ${num(r.adjudicaciones)} contratos y lotes ` +
-    `por ${euros(r.importe)} sin IVA, repartidos entre ${num(r.empresas)} empresas y autónomos. ` +
+    `por ${num(Math.round(r.importe / 1e6))} millones de euros sin IVA, repartidos entre ${num(r.empresas)} empresas y autónomos. ` +
     `${num(r.menores)} de esos contratos fueron menores, adjudicados sin concurso. En los demás, ` +
-    `el ${pct(r.una_oferta)} se adjudicó con una sola oferta.`;
+    `el ${pct(r.una_oferta)} se adjudicó con una sola oferta; en los procedimientos abiertos, donde puede presentarse cualquiera, el ${pct(r.una_oferta_abiertos)}.`;
   cifras("cifras", [
-    [num(Math.round(r.importe / 1e9)), "miles de millones de euros adjudicados, sin IVA"],
+    [num(Math.round(r.importe / 1e9)), "miles de millones de euros, sin IVA"],
     [num(r.adjudicaciones), "contratos y lotes"],
     [num(r.empresas), "adjudicatarios distintos"],
     [num(r.organismos), "órganos de contratación"],
@@ -110,6 +113,85 @@ function empresas(lista) {
   ], lista, 25);
 }
 
+const fechaCorta = k => `${String(k).slice(6, 8)}/${String(k).slice(4, 6)}/${String(k).slice(0, 4)}`;
+const enlace = (url, texto) => /^https?:\/\//.test(url || "") ? `<a href="${esc(url)}" target="_blank" rel="noopener">${texto}</a>` : "";
+// "Sector Público > ADMINISTRACIÓN GENERAL DEL ESTADO > Ministerio de Defensa" -> sin el primer nivel
+const depende = j => [...new Set((j || "").split(" > "))].filter(x => x && x !== "Sector Público").slice(0, 3)
+  // "SOCIEDADES, FUNDACIONES y CONSORCIOS ESTATALES" -> en minúsculas
+  .map(x => x.includes(" ") && (x.match(/\p{Lu}/gu) || []).length > x.length * .6
+    ? (x[0] + x.slice(1).toLowerCase()).replace("del estado", "del Estado") : x).join(" · ");
+
+function mayores(lista) {
+  tabla("t-mayores", [
+    { titulo: "Órgano que adjudica", clase: "nombre", valor: f => `${esc(f.organismo)}<span class="detalle">${esc(depende(f.jerarquia))}</span>` },
+    { titulo: "Contrato", clase: "nombre", valor: f => `${esc(recortar(f.objeto || "", 130))}<span class="detalle">${[f.procedimiento, f.ofertas ? `${num(f.ofertas)} ${f.ofertas === 1 ? "oferta" : "ofertas"}` : ""].filter(Boolean).map(esc).join(" · ")}</span>` },
+    { titulo: "Empresa", clase: "nombre", valor: f => esc(f.empresa || "") },
+    { titulo: "Importe", clase: "num", valor: f => `${euros(f.importe)}<span class="detalle">${fechaCorta(f.fecha)}</span><span class="detalle">${enlace(f.enlace, "Ver ficha")}</span>` },
+  ], lista, 12);
+}
+
+// Consulta de contratos: buscador.js entiende la pregunta y busca, en segundo plano.
+function consulta() {
+  const campo = $("q"), hilo = $("hilo");
+  let worker = null, listo = false, id = 0;
+  const pendientes = new Map();
+  const preparar = () => {
+    if (worker) return;
+    worker = new Worker("buscador.js?v=2");
+    worker.onmessage = ({ data }) => {
+      if (data.listo) { listo = true; pendientes.forEach((p, k) => worker.postMessage({ id: k, texto: p.texto })); return; }
+      // Fichas ya pintadas antes de que llegaran los enlaces.
+      if (data.enlaces) { worker.postMessage({ fichas: [...hilo.querySelectorAll("[data-ficha]:empty")].map(x => +x.dataset.ficha) }); return; }
+      if (data.fichas) { data.fichas.forEach(([i, url]) => hilo.querySelectorAll(`[data-ficha="${i}"]:empty`).forEach(x => { x.innerHTML = enlace(url, "Ver ficha"); })); return; }
+      if (data.error) { pendientes.forEach(p => { p.nodo.textContent = `${data.error}. Recargue la página para volver a intentarlo.`; }); pendientes.clear(); return; }
+      const p = pendientes.get(data.id);
+      if (p) { pendientes.delete(data.id); contestar(p.nodo, data.r); }
+    };
+    worker.onerror = () => pendientes.forEach(p => { p.nodo.textContent = "La consulta no funciona en este navegador."; });
+    worker.postMessage({ cargar: "datos" });
+  };
+
+  function preguntar(texto) {
+    texto = texto.trim();
+    if (!texto) return;
+    preparar();
+    const turno = document.createElement("div");
+    turno.className = "turno";
+    turno.innerHTML = `<p class="pregunta">${esc(texto)}</p><div class="respuesta"></div>`;
+    const nodo = turno.querySelector(".respuesta");
+    nodo.textContent = listo ? "Buscando…" : "Cargando los contratos; solo ocurre la primera vez…";
+    hilo.append(turno);
+    $("borrar").hidden = false;
+    campo.value = "";
+    pendientes.set(++id, { texto, nodo });
+    if (listo) worker.postMessage({ id, texto });
+    hilo.scrollTop = hilo.scrollHeight;
+  }
+
+  function contestar(nodo, r) {
+    const ranking = r.ranking ? `<ol class="ranking">${r.ranking.map(x =>
+      `<li><span>${esc(x.nombre)}</span><b>${euros(x.importe)}</b></li>`).join("")}</ol>` : "";
+    const ficha = x => `<li><b>${euros(x.importe)}</b><div>${esc(x.objeto.length < 160 ? x.objeto : x.objeto.replace(/\s+\S*$/, "") + "…")}<span class="detalle">${
+      [x.organismo, x.empresa && `a ${x.empresa}`, fechaCorta(x.fecha), x.ofertas ? `${num(x.ofertas)} ${x.ofertas === 1 ? "oferta" : "ofertas"}` : ""]
+        .filter(Boolean).map(esc).join(" · ")} <span data-ficha="${x.i}">${enlace(x.enlace, "Ver ficha")}</span></span></div></li>`;
+    const visibles = 4, mas = r.filas.length > visibles;
+    nodo.innerHTML = `<p>${esc(r.texto)}</p>${ranking}${r.filas.length ? `<ul class="fichas">${r.filas.slice(0, visibles).map(ficha).join("")}</ul>` : ""}${
+      mas ? `<button type="button" class="mas">Ver ${r.total > r.filas.length ? "los 50 mayores" : `los ${r.filas.length}`}</button>` : ""}`;
+    if (mas) nodo.querySelector(".mas").onclick = e => {
+      nodo.querySelector(".fichas").insertAdjacentHTML("beforeend", r.filas.slice(visibles).map(ficha).join("")); e.target.remove(); };
+    // La pregunta queda arriba, con su respuesta debajo.
+    hilo.scrollTop = nodo.parentElement.offsetTop;
+  }
+
+  campo.addEventListener("focus", preparar, { once: true });
+  $("f-buscar").addEventListener("submit", e => { e.preventDefault(); preguntar(campo.value); });
+  $("borrar").onclick = () => {
+    hilo.replaceChildren(); pendientes.clear(); $("borrar").hidden = true;
+    if (listo) worker.postMessage({ olvidar: true });
+  };
+  document.querySelectorAll(".consulta-ejemplos button").forEach(b => b.onclick = () => preguntar(b.textContent));
+}
+
 // III. Concentración
 function concentracion(c) {
   $("texto-concentracion").textContent =
@@ -119,9 +201,9 @@ function concentracion(c) {
   const el = $("g-hhi");
   const datos = c.distribucion.map(d => ({ x1: d.tramo * 1000, x2: (d.tramo + 1) * 1000, n: d.count }));
   el.replaceChildren(Plot.plot({
-    width: ancho(el), height: 230, marginLeft: 44, style: estiloPlot,
-    x: { label: "índice de concentración", domain: [0, 10000], tickFormat: d => num(d) },
-    y: { label: "órganos", grid: true },
+    width: ancho(el), height: 244, marginLeft: 44, marginBottom: 44, marginRight: 24, style: estiloPlot,
+    x: { label: "índice de concentración", labelOffset: 40, domain: [0, 10000], tickFormat: d => num(d) },
+    y: { label: "órganos", grid: true, tickFormat: d => num(d) },
     marks: [
       Plot.rectY(datos, { x1: "x1", x2: "x2", y: "n", fill: d => d.x1 >= 3000 ? SELLO : TINTA, inset: 1 }),
       Plot.ruleX([2500], { stroke: SELLO, strokeDasharray: "3,3" }),
@@ -131,7 +213,7 @@ function concentracion(c) {
   }));
   tabla("t-concentracion", [
     { titulo: "", clase: "orden", valor: (f, i) => i + 1 },
-    { titulo: "Órgano de contratación", clase: "nombre", valor: f => `${esc(f.organismo)}<span class="detalle">${esc(f.jerarquia)}</span>` },
+    { titulo: "Órgano de contratación", clase: "nombre", valor: f => `${esc(f.organismo)}<span class="detalle">${esc(depende(f.jerarquia))}</span>` },
     { titulo: "Primer proveedor", clase: "nombre", valor: f => esc(f.primer_proveedor) },
     { titulo: "Se lleva", clase: "num", valor: f => pct(f.cuota_primero) },
     { titulo: "Índice", clase: "num", valor: f => num(f.hhi) },
@@ -145,17 +227,20 @@ function competencia(c, r) {
   const una = c.por_ofertas.find(d => d.ofertas === "1"), muchas = c.por_ofertas.find(d => d.ofertas === "11+");
   $("texto-competencia").textContent =
     `En los contratos que no son menores llegan de media ${num(r.ofertas_media, 1)} ofertas, pero el ${pct(r.una_oferta)} ` +
-    `se adjudica con una sola. Cuando solo hay un candidato, la Administración paga casi lo que había presupuestado: ` +
-    `la rebaja media es del ${pct(una?.baja_media, 1)}, frente al ${pct(muchas?.baja_media, 1)} cuando compiten más de diez empresas.`;
+    `se adjudica con una sola. Una parte es normal, porque el procedimiento negociado sin publicidad invita a empresas concretas, ` +
+    `pero en los procedimientos abiertos, donde puede presentarse cualquiera, sigue siendo el ${pct(r.una_oferta_abiertos)}. Cuando solo hay un candidato, la Administración paga casi lo que había presupuestado: ` +
+    `la rebaja media es del ${pct(una?.baja_media, 1)}, frente al ${pct(muchas?.baja_media, 1)} cuando compiten más de diez empresas. ` +
+    `La rebaja se mide en los contratos con un solo ganador, sin contar precios simbólicos ni unitarios.`;
   const el = $("g-ofertas");
   el.replaceChildren(Plot.plot({
-    width: ancho(el), height: 250, marginLeft: 48, style: estiloPlot,
-    x: { label: "ofertas recibidas", domain: c.por_ofertas.map(d => d.ofertas), padding: 0.25 },
+    width: ancho(el), height: 275, marginLeft: 48, marginBottom: 56, style: estiloPlot,
+    x: { label: "ofertas recibidas", labelOffset: 52, domain: c.por_ofertas.map(d => d.ofertas), padding: 0.25 },
     y: { label: "rebaja media", grid: true, tickFormat: d => pct(d) },
     marks: [
       Plot.barY(c.por_ofertas, { x: "ofertas", y: "baja_media", fill: d => d.ofertas === "1" ? SELLO : TINTA }),
       Plot.text(c.por_ofertas, { x: "ofertas", y: "baja_media", text: d => pct(d.baja_media, 1), dy: -8, fill: TINTA }),
-      Plot.text(c.por_ofertas, { x: "ofertas", y: 0, text: d => `${num(d.adjudicaciones)} contratos`, dy: 12, fill: TINTA3, fontSize: 9 }),
+      // En pantallas estrechas no caben uno al lado de otro.
+      ancho(el) < 560 ? null : Plot.text(c.por_ofertas, { x: "ofertas", y: 0, text: d => `${num(d.adjudicaciones)} contratos`, dy: 30, fill: TINTA3, fontSize: 9 }),
       Plot.ruleY([0]),
     ],
   }));
@@ -251,11 +336,11 @@ function sectores(lista) {
   const el = $("g-sectores");
   const datos = lista.slice(0, 14).map(d => ({ ...d, nombre: recortar(d.nombre_division.replace(/\.$/, ""), 48) }));
   el.replaceChildren(Plot.plot({
-    width: ancho(el), height: 420, marginLeft: 8, marginRight: 64, style: estiloPlot,
-    x: { axis: null }, y: { axis: null, domain: datos.map(d => d.nombre), padding: 0.5 },
+    width: ancho(el), height: 520, marginLeft: 8, marginRight: 74, style: estiloPlot,
+    x: { axis: null }, y: { axis: null, domain: datos.map(d => d.nombre), padding: 0.62 },
     marks: [
       Plot.barX(datos, { y: "nombre", x: "importe", fill: TINTA }),
-      Plot.text(datos, { y: "nombre", x: 0, text: "nombre", textAnchor: "start", dy: -11, fill: TINTA, fontSize: 10.5 }),
+      Plot.text(datos, { y: "nombre", x: 0, text: "nombre", textAnchor: "start", dy: -15, fill: TINTA, fontSize: 11 }),
       Plot.text(datos, { y: "nombre", x: "importe", text: d => euros(d.importe), textAnchor: "start", dx: 4, fill: TINTA3 }),
     ],
   }));
@@ -286,14 +371,15 @@ function anexo(cal, r) {
 }
 
 async function main() {
-  const [r, mensual, emp, conc, comp, umb, rep, prov, sec, cal] = await Promise.all(
-    ["resumen", "mensual", "empresas", "concentracion", "competencia", "umbral_menor",
-      "menores_repetidos", "provincias", "sectores", "calidad"].map(cargar));
+  consulta();
+  const [r, mensual, emp, may, conc, comp, umb, rep, prov, sec, cal] = await Promise.all(
+    ["resumen", "mensual", "empresas", "mayores", "concentracion", "competencia", "umbral_menor",
+      "menores_repetidos", "provincias", "sectores", "calidad"].map(n => cargar(n)));
   const pintar = () => {
     resumen(r, mensual); concentracion(conc); competencia(comp, r); umbral(umb); sectores(sec);
   };
   pintar();
-  empresas(emp); repetidos(rep); anexo(cal, r);
+  empresas(emp); mayores(may); repetidos(rep); anexo(cal, r);
   let medida = "importe";
   mapa(prov, medida);
   document.querySelectorAll(".selector button").forEach(b => b.onclick = () => {

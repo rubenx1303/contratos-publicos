@@ -56,6 +56,9 @@ VERSION = _campos(
     ("lotes", T.ArrayType(LOTE)), ("resultados", T.ArrayType(RESULTADO)))
 
 
+MARGEN_PRESUPUESTO = 1.05  # holgura al comparar lo adjudicado en un lote con su presupuesto
+
+
 def _leer(filas):
     """Se ejecuta en cada núcleo: XML -> diccionario, con la empresa ya normalizada."""
     for f in filas:
@@ -173,13 +176,57 @@ def retirados(spark: SparkSession) -> DataFrame:
     return e.join(b, "id_entrada").where("borrado >= actualizado").select("id_entrada")
 
 
+def repartir_lotes(filas: DataFrame) -> DataFrame:
+    """Evita contar dos veces el dinero de un lote con varios resultados.
+
+    1. La misma adjudicación publicada dos veces (como adjudicada y como
+       formalizada) se queda en una fila.
+    2. En los acuerdos marco cada ganador suele llevar el importe de todo el
+       lote. Si la suma no cabe en el presupuesto, el lote vale:
+         - lo que dice un solo resultado, si todos repiten el mismo importe;
+         - el presupuesto (o el mayor importe), si son distintos.
+       y se reparte en proporción. Sin presupuesto del lote se compara con el
+       valor estimado del expediente; si los importes son iguales, se cuenta
+       uno. Si la suma cabe en el presupuesto, no se toca nada.
+    """
+    empresa = F.coalesce("adj_nif", "adj_nombre_norm")
+    importe = F.col("importe_resultado_sin_iva")
+    gemelas = Window.partitionBy("id_entrada", "lote", empresa, importe).orderBy(
+        F.col("fecha_formalizacion").desc_nulls_last(), F.col("resultado").desc())
+    filas = (filas.withColumn("_n", F.row_number().over(gemelas))
+             .where(empresa.isNull() | importe.isNull() | F.col("lote_sin_identificar") | (F.col("_n") == 1)).drop("_n"))
+
+    # Si el expediente va por lotes pero el resultado no dice cuál, cada
+    # resultado puede ser un lote distinto: no se pueden comparar.
+    lote = Window.partitionBy("id_entrada", "lote", "resultado_adjudicado")
+    comparable = F.col("resultado_adjudicado") & ~F.col("lote_sin_identificar")
+    filas = (filas
+             .withColumn("ganadores_lote", F.when(comparable, F.count(importe).over(lote)).otherwise(F.lit(1)))
+             .withColumn("_suma", F.sum("importe_sin_iva").over(lote))
+             .withColumn("_mayor", F.max(importe).over(lote))
+             .withColumn("_menor", F.min(importe).over(lote)))
+    presupuesto = F.when(F.col("presupuesto_sin_iva") > 0, F.col("presupuesto_sin_iva"))
+    estimado = F.when(F.col("importe_estimado") > 0, F.col("importe_estimado"))
+    iguales = F.col("_mayor") == F.col("_menor")
+    techo = F.coalesce(presupuesto, estimado)
+    no_cabe = F.when(presupuesto.isNull() & iguales, F.lit(True)).otherwise(
+        F.coalesce(F.col("_suma") > techo * MARGEN_PRESUPUESTO, F.lit(False)))
+    total = F.when(iguales, F.col("_mayor")).otherwise(F.greatest("_mayor", techo))
+    ajustar = (F.col("ganadores_lote") > 1) & (F.col("_suma") > 0) & no_cabe
+    return (filas
+            .withColumn("importe_sin_iva", F.when(ajustar, F.col("importe_sin_iva") * total / F.col("_suma"))
+                        .otherwise(F.col("importe_sin_iva")))
+            .withColumn("importe_repartido", F.coalesce(ajustar, F.lit(False)))
+            .drop("_suma", "_mayor", "_menor", "resultado_adjudicado", "lote_sin_identificar", "importe_estimado"))
+
+
 def adjudicaciones(spark: SparkSession) -> None:
     """Expedientes actuales -> una fila por (expediente, lote, adjudicatario)."""
     exp = (spark.read.format("delta").load(ruta(config.PLATA, "expedientes"))
            .join(retirados(spark), "id_entrada", "left_anti"))
     res = exp.select(
         "fuente", "id_entrada", "expediente", "estado", "org_clave", "objeto", "tipo_contrato",
-        "procedimiento", "cpvs", "nuts", "importe_sin_iva", "lotes", "fecha_publicacion",
+        "procedimiento", "cpvs", "nuts", "importe_sin_iva", "importe_estimado", "lotes", "fecha_publicacion",
         F.posexplode("resultados").alias("n_resultado", "r"))
     lote_id = F.coalesce(F.col("r.lote"), F.lit("0"))
     # Presupuesto del lote si el expediente va por lotes; si no, el del expediente.
@@ -196,7 +243,10 @@ def adjudicaciones(spark: SparkSession) -> None:
             "fuente", "id_entrada", "expediente", "estado", "org_clave", "lote", "objeto", "tipo_contrato",
             "procedimiento", "cpv", "nuts",
             F.col("r.resultado").alias("resultado"),
-            F.col("r.fecha_adjudicacion").try_cast("date").alias("fecha_adjudicacion"),
+            # Las plataformas autonómicas no publican la fecha de adjudicación,
+            # solo la de formalización del contrato.
+            F.coalesce(F.col("r.fecha_adjudicacion").try_cast("date"),
+                       F.col("r.fecha_formalizacion").try_cast("date")).alias("fecha_adjudicacion"),
             F.col("r.fecha_formalizacion").try_cast("date").alias("fecha_formalizacion"),
             F.col("fecha_publicacion").try_cast("date").alias("fecha_publicacion"),
             F.col("r.ofertas").alias("ofertas"),
@@ -207,12 +257,14 @@ def adjudicaciones(spark: SparkSession) -> None:
             F.col("r.importe_sin_iva").alias("importe_resultado_sin_iva"),
             # Si un mismo resultado tiene varios adjudicatarios, el importe se reparte.
             (F.col("r.importe_sin_iva") / F.col("n_adjudicatarios")).alias("importe_sin_iva"),
-            "n_adjudicatarios",
+            "n_adjudicatarios", "importe_estimado",
+            F.col("r.resultado").isin(*config.ADJUDICADO).alias("resultado_adjudicado"),
+            (F.col("r.lote").isNull() & (F.size("lotes") > 1)).alias("lote_sin_identificar"),
             F.col("a.id").alias("adj_id"), F.col("a.nif").alias("adj_nif"),
             F.col("a.tipo_nif").alias("adj_tipo_nif"), F.col("a.nombre").alias("adj_nombre"),
             F.col("a.nombre_norm").alias("adj_nombre_norm"), F.col("a.nuts").alias("adj_nuts"),
         ))
-    filas.write.format("delta").mode("overwrite").option("overwriteSchema", True).save(
+    repartir_lotes(filas).write.format("delta").mode("overwrite").option("overwriteSchema", True).save(
         ruta(config.PLATA, "adjudicaciones"))
 
 
@@ -248,9 +300,18 @@ def empresas(spark: SparkSession) -> None:
     # Algunas plataformas, si falta el nombre, ponen "Empresa B12345678": se
     # usa solo si no hay ningún nombre de verdad.
     relleno = F.col("adj_nombre").rlike(r"(?i)^empresa [a-z0-9]+$")
-    nombre_canonico = (claves.groupBy("clave", "adj_nombre").agg(F.count("*").alias("n"))
+    # Algunas UTE se publican con el NIF de una de sus empresas: ese NIF no es
+    # de la UTE (los de las UTE empiezan por U), así que su nombre no vale.
+    es_ute = F.udf(lambda n, nombre: nif.es_ute(n, nombre), B)
+    nombre_ajeno = F.coalesce(~F.col("clave").startswith("U") & ~F.col("clave").startswith("NOMBRE:")
+                              & es_ute(F.lit(None).cast("string"), F.col("adj_nombre")), F.lit(False))
+    # Primero el nombre normalizado más repetido; dentro de él, la grafía más usada.
+    por_norma = Window.partitionBy("clave", "adj_nombre_norm")
+    nombre_canonico = (claves.where(F.col("adj_nombre").isNotNull())
+                       .groupBy("clave", "adj_nombre", "adj_nombre_norm").agg(F.count("*").alias("n"))
+                       .withColumn("n_norma", F.sum("n").over(por_norma))
                        .withColumn("k", F.row_number().over(Window.partitionBy("clave").orderBy(
-                           relleno.asc(), F.desc("n"), "adj_nombre")))
+                           relleno.asc(), nombre_ajeno.asc(), F.desc("n_norma"), F.desc("n"), "adj_nombre")))
                        .where("k = 1").select("clave", F.col("adj_nombre").alias("nombre")))
     tipo = F.when(F.col("clave").startswith("NOMBRE:"), "sin_nif").otherwise(F.first("adj_tipo_nif", ignorenulls=True))
     resumen = (claves.groupBy("clave").agg(
@@ -260,9 +321,8 @@ def empresas(spark: SparkSession) -> None:
         F.mode("adj_nuts").alias("nuts"),
         F.count("*").alias("adjudicaciones"),
         F.collect_set("metodo").alias("metodos")))
-    es_ute = F.udf(lambda n, nombre: nif.es_ute(n, nombre), B)
     forma = F.create_map(*[x for k, v in nif.FORMA_CIF.items() for x in (F.lit(k), F.lit(v))])
-    (resumen.join(nombre_canonico, "clave")
+    (resumen.join(nombre_canonico, "clave", "left")
      .withColumn("nif", F.when(~F.col("clave").startswith("NOMBRE:"), F.col("clave")))
      .withColumn("es_ute", es_ute("nif", "nombre"))
      .withColumn("forma_juridica", F.when(F.col("tipo") == "empresa", forma[F.substring("nif", 1, 1)])

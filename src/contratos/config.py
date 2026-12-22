@@ -48,3 +48,8 @@ BRONCE = LAGO / "bronce"
 PLATA = LAGO / "plata"
 ORO = LAGO / "oro"
 CALIDAD = LAGO / "calidad"
+
+# Códigos de resultado que son una adjudicación efectiva (adjudicado, formalizado…).
+ADJUDICADO = ("1", "2", "8", "9", "10", "11")
+# Procedimientos abiertos: cualquiera puede presentarse.
+ABIERTOS = ("1", "9")

@@ -15,6 +15,7 @@ from datetime import datetime
 from pyspark.sql import SparkSession, Window, functions as F
 
 from . import config
+from .exportar import analizables, con_importe
 from .spark import ruta
 
 
@@ -103,6 +104,26 @@ def comprobaciones(spark: SparkSession) -> list[Comprobacion]:
     nueva("nuts_desconocido_pct", "oro/hechos_adjudicacion", "aviso",
           "Porcentaje de adjudicaciones con provincia NUTS desconocida",
           100 * h.where(F.length("nuts") == 5).join(ter, "nuts", "left_anti").count() / max(n_h, 1), 2)
+    # Que ninguna fuente se pierda por el camino: una fuente entera puede
+    # desaparecer de los indicadores sin que falle nada más.
+    efectivas = con_importe(h).groupBy("fuente").agg(
+        F.count("*").alias("n"), F.sum(F.col("fecha_adjudicacion_key").isNull().cast("int")).alias("sin_fecha"))
+    sin_fecha = {f.fuente: 100 * f.sin_fecha / f.n for f in efectivas.collect()}
+    fecha = _t(spark, config.ORO, "dim_fecha")
+    llegan = {f.fuente for f in analizables(h, fecha).select("fuente").distinct().collect()}
+    cargadas = {f.fuente for f in br.select("fuente").distinct().collect()}
+    nueva("fuentes_perdidas", "oro/hechos_adjudicacion", "error",
+          "Fuentes cargadas que no llegan a los indicadores", len(cargadas - llegan))
+    nueva("sin_fecha_pct", "oro/hechos_adjudicacion", "error",
+          "Porcentaje de adjudicaciones sin ninguna fecha en la peor fuente",
+          max(sin_fecha.values(), default=100), 15)
+    lotes = (con_importe(h).where((F.col("ganadores_lote") > 1) & (F.col("presupuesto_sin_iva") > 0))
+             .groupBy("id_entrada", "lote").agg(F.sum("importe_sin_iva").alias("suma"), F.max("importe_sin_iva").alias("mayor"),
+                                                F.count("*").alias("n"), F.max("presupuesto_sin_iva").alias("pres"),
+                                                F.max("importe_repartido").alias("repartido")))
+    nueva("importe_repetido_lote", "oro/hechos_adjudicacion", "error",
+          "Lotes con varios ganadores que suman más que su presupuesto sin haberse repartido",
+          lotes.where((F.col("suma") > F.col("pres") * 1.051) & ~F.col("repartido")).count())
     nueva("ofertas_pyme_incoherentes", "oro/hechos_adjudicacion", "aviso",
           "Adjudicaciones con más ofertas de pymes que ofertas en total",
           h.where(F.col("ofertas_pyme") > F.col("ofertas")).count(), 1_000_000)

@@ -12,6 +12,8 @@
 - **Qué órganos dependen de un proveedor.** Índice de concentración (Herfindahl-Hirschman) de cada órgano de contratación.
 - **Cuánta competencia hay.** Cuántos contratos se adjudican con una sola oferta y cuánto más se paga entonces.
 - **El umbral del contrato menor.** Los contratos menores se adjudican sin concurso si no pasan de 15.000 € (servicios y suministros) o 40.000 € (obras). La pregunta es si se amontonan justo por debajo de esos límites.
+- **Qué organismo adjudicó cada contrato.** Los mayores contratos salen con su órgano, el organismo del que depende y el enlace a la ficha oficial.
+- **Lo que pregunte cada uno.** La web tiene una caja de preguntas que contesta con frases y con los contratos encontrados.
 - **Contratos menores repetidos.** Mismo órgano, misma empresa, mismo año y mismo tipo de prestación, sumando más que el límite.
 
 ## Lo que sale
@@ -20,22 +22,23 @@ Datos de enero de 2024 a noviembre de 2026:
 
 | | |
 |---|---|
-| Contratos y lotes adjudicados | **1.962.471**, por **213.400 M€** sin IVA |
-| Adjudicatarios distintos | 272.795 empresas y autónomos |
-| Órganos de contratación | 12.292 |
-| Contratos menores | 1.418.915, por 6.230 M€ |
-| Contratos no menores con **una sola oferta** | **43 %** |
-| Rebaja sobre el presupuesto con una oferta / con más de diez | **5,4 %** / **58,9 %** |
-| Procedimiento negociado sin publicidad | 90 % con una sola oferta, 38.000 M€ |
+| Contratos y lotes adjudicados | **2.154.740**, por **260.060 M€** sin IVA |
+| Adjudicatarios distintos | 291.871 empresas y autónomos |
+| Órganos de contratación | 18.323 |
+| Contratos menores | 1.418.898, por 6.229 M€ |
+| Contratos no menores con **una sola oferta** | **43 %** (37 % en los procedimientos abiertos) |
+| Rebaja sobre el presupuesto con una oferta / con más de diez | **3,4 %** / **25,0 %** |
+| Procedimiento negociado sin publicidad | 91 % con una sola oferta, 46.500 M€ |
 | Servicios menores en el último 5 % antes de 15.000 € | **3,3 veces** más que en el 5 % anterior |
 | Obras menores en el último 5 % antes de 40.000 € | **3,5 veces** más que en el 5 % anterior |
-| Menores repetidos (mismo órgano, empresa, año y objeto, por encima del límite) | 12.097 casos, 103.278 contratos, 638 M€ |
-| Órganos con gasto muy concentrado (índice > 2.500) | 275 de 3.536 |
+| Menores repetidos (mismo órgano, empresa, año y objeto, por encima del límite) | 12.095 casos, 103.265 contratos, 638 M€ |
+| Órganos con gasto muy concentrado (índice > 2.500) | 431 de 4.542 |
 
 ![El umbral del contrato menor](docs/img/umbral-menor.png)
 
 | | |
 |---|---|
+| ![Preguntas al boletín](docs/img/preguntas.png) | ![Mayores contratos y órgano que los adjudicó](docs/img/mayores-contratos.png) |
 | ![Adjudicatarios](docs/img/adjudicatarios.png) | ![Concentración](docs/img/concentracion.png) |
 | ![Competencia](docs/img/competencia.png) | ![Territorio y sectores](docs/img/territorio.png) |
 
@@ -48,7 +51,7 @@ flowchart LR
     C -->|Spark + Python<br/>MERGE incremental| D[(plata<br/>versiones, expedientes,<br/>adjudicaciones, empresas)]
     D -->|Spark| E[(oro<br/>modelo en estrella<br/>SCD tipo 2)]
     E --> F{calidad}
-    F -->|si pasa| G[JSON pequeños] --> H[Web estática<br/>GitHub Pages]
+    F -->|si pasa| G[JSON pequeños y<br/>fichero de búsqueda] --> H[Web estática<br/>GitHub Pages]
 ```
 
 Todo corre en local dentro de un contenedor de Docker (Spark 4.3, Delta Lake 4.5, Java 17), así que no hace falta instalar Java en Windows. Coste: cero. No usa ningún servicio de pago y la web se publica en GitHub Pages.
@@ -87,8 +90,8 @@ Cada año cerrado viene en un ZIP anual y el año en curso en un ZIP por mes. De
 | XML dentro | **84,5 GB**: 60,9 de perfiles, 15,6 de menores y 8,0 de agregadas |
 | Entradas en bronce | 4.360.389 (4,9 GB en Delta con zstd) |
 | Versiones distintas / expedientes | 4.250.126 / 2.260.695 |
-| Adjudicaciones (expediente × lote × adjudicatario) | 2.508.939 |
-| Empresas tras resolver entidades | 313.787 |
+| Adjudicaciones (expediente × lote × adjudicatario) | 2.507.245 |
+| Empresas tras resolver entidades | 313.647 |
 | Versiones de órganos en la SCD tipo 2 | 26.473 |
 
 Tiempos en un portátil, con 6 núcleos y 9 GB para el contenedor: la descarga tarda 54 minutos (depende de la Plataforma), bronce unos 40 minutos (unos 35 MB/s de XML) y plata, oro, calidad y exportación 49 minutos. Una actualización mensual solo procesa el ZIP nuevo.
@@ -110,27 +113,39 @@ Tiempos en un portátil, con 6 núcleos y 9 GB para el contenedor: la descarga t
 
 - **XML que el lector de Spark no entiende.** CODICE usa prefijos (`cbc:`, `cac:`) declarados solo en la cabecera del fichero ATOM, no en cada `<entry>`. Al leer las entradas por separado, el lector XML nativo de Spark devolvía nulos. Se quitan los prefijos y se interpreta en Python.
 - **El mismo expediente, muchas veces.** Cada cambio de estado publica una entrada nueva, y los ZIP mensuales traen expedientes antiguos que se han actualizado. Las 4,36 millones de entradas son 2,26 millones de expedientes, y algunas versiones idénticas aparecen en dos ZIP distintos.
-- **Una empresa, 327 nombres.** «Telefónica Soluciones de Informática y Comunicaciones de España» aparece escrita de 327 formas: con y sin tildes, «S.A.U.», «SAU», «Sociedad Anónima Unipersonal», con puntos sueltos. 110.567 empresas tienen al menos dos variantes y 7.160 tienen diez o más.
-- **Adjudicatarios sin NIF.** 26.602 solo vienen con nombre. 3.903 con un NIF mal escrito se recuperan porque su nombre normalizado coincide con el de una única empresa con NIF válido.
-- **Autónomos sin NIF.** Unos 10.800 adjudicatarios sin NIF o con NIF inválido tienen nombre de persona («nombre de pila + apellidos», sin forma jurídica). Se anonimizan igual que los que traen DNI.
+- **Una empresa, 327 nombres.** «Telefónica Soluciones de Informática y Comunicaciones de España» aparece escrita de 327 formas: con y sin tildes, «S.A.U.», «SAU», «Sociedad Anónima Unipersonal», con puntos sueltos. 110.542 empresas tienen al menos dos variantes y 7.159 tienen diez o más.
+- **Una fuente entera que desaparecía.** Las plataformas autonómicas no rellenan la fecha de adjudicación, solo la de formalización del contrato. Al filtrar por fecha se perdían 193.000 adjudicaciones, entre ellas la mayoría de las de Cataluña y el País Vasco, y ninguna comprobación lo veía porque cada tabla estaba bien por separado. Ahora se usa la fecha de formalización si falta la otra, y una comprobación falla si alguna fuente no llega a los indicadores.
+- **Acuerdos marco contados varias veces.** Cuando un acuerdo marco tiene 20 ganadores, muchos órganos ponen el importe total a cada uno: 900 M€ se convertían en 18.000 M€. Si lo que suman los ganadores de un lote no cabe en su presupuesto, el importe común se cuenta una vez y se reparte. Afecta a 5.238 lotes.
+- **Rebajas del 99 %.** Algunos contratos se adjudican por precios unitarios o simbólicos, como 0,01 €, y parecían rebajas enormes. La rebaja solo se calcula con un ganador por lote y si el importe llega al 10 % del presupuesto. Con eso, la de los contratos con más de diez ofertas pasó del 59 % al 25 %.
+- **Adjudicatarios sin NIF.** Unas 74.000 adjudicaciones vienen sin un NIF válido. La mitad se asigna a la única empresa con NIF cuyo nombre normalizado coincide; en el resto, la empresa queda identificada por su nombre.
+- **Una UTE con el NIF de un socio.** «UTE AHE-INDRA-ITP» viene con el NIF de Airbus Helicopters España, así que parecía que ganaba todo la UTE. El nombre de una empresa es el más repetido entre los suyos, y un nombre de UTE no se acepta si el NIF no es de una UTE.
+- **Autónomos difíciles de reconocer.** Unos 12.200 adjudicatarios tienen nombre de persona, pero vienen sin NIF, con uno mal escrito o con uno extranjero, y alguno lleva el DNI dentro del nombre. Se anonimizan igual que los que traen DNI, y los DNI escritos en los textos se borran. La regla se apoya en los nombres de pila más frecuentes, así que alguno poco común puede escaparse.
 - **Nombres de relleno.** Hay adjudicatarios llamados literalmente «Empresa B…». Si la misma clave tiene también un nombre real, se usa el real.
-- **Importes imposibles.** 987 adjudicaciones superan diez veces su presupuesto, o 1.000 M€ sin presupuesto conocido. Por ejemplo, un expediente de la Junta de Contratación Centralizada del Estado por 3.400 M€ con presupuesto 0. Se marcan como sospechosas y no entran en los totales.
-- **Contratos «menores» por encima del límite.** 10.735 contratos menores de servicios declaran más de 15.000 € y 272 obras menores más de 40.000 €. Se cuentan como menores, porque es el procedimiento que declara el órgano, y no entran en el cálculo de cuántos quedan justo por debajo del límite.
-- **288 órganos que se llaman «Alcaldía».** O «Pleno», o «Presidencia». Las plataformas autonómicas no traen identificador ni NIF del órgano, así que la clave se construye con el nombre más sus órganos superiores.
+- **Importes imposibles.** 987 adjudicaciones superan diez veces su presupuesto, o 1.000 M€ sin presupuesto conocido. Por ejemplo, un acuerdo marco de energía de la Junta de Contratación Centralizada del Estado por 3.400 M€ y presupuesto 0: puede ser un máximo real, pero no hay con qué comprobarlo. Se marcan como sospechosas y no entran en los totales.
+- **Contratos «menores» en el límite o por encima.** 10.735 contratos menores de servicios declaran 15.000 € o más (1.094, exactamente 15.000) y 272 obras, 40.000 € o más. Se cuentan como menores, porque es el procedimiento que declara el órgano, y no entran en el cálculo de cuántos quedan justo por debajo.
+- **288 órganos que se llaman «Alcaldía».** O «Pleno», o «Presidencia». Las plataformas autonómicas no traen identificador ni NIF del órgano, así que la clave se construye con el nombre más sus órganos superiores. En la web, los nombres repetidos llevan entre paréntesis de quién dependen.
 - **Jerarquías al revés.** Los órganos superiores vienen anidados del más cercano al más general: la alcaldía dentro del ayuntamiento, este dentro de «Entidades locales» y así hasta «Sector Público». Se recorre la cadena y se invierte para leerla de lo general a lo concreto.
 - **Cambios falsos en la SCD tipo 2.** Las versiones de un expediente no siempre traen todos los datos del órgano. Comparando versión a versión, cada hueco parecía un cambio. Se hace una foto diaria por órgano con el valor más repetido y los huecos se rellenan con el último valor conocido.
 - **Un error propio cazado por la calidad.** `xxhash64(NULL)` en Spark no da nulo: da 42. Las adjudicaciones desiertas, que no tienen empresa, apuntaban todas a una empresa inexistente con clave 42. La comprobación de integridad referencial falló con 1.509 filas antes de exportar nada.
-- **Fechas imposibles.** 5.013 adjudicaciones están fechadas antes del año 2000 o más de un año en el futuro. Se avisa, pero no se corrigen; la web solo usa adjudicaciones con fecha hasta hoy.
+- **Fechas imposibles.** 5.060 adjudicaciones están fechadas antes del año 2000 o más de un año en el futuro. Se avisa, pero no se corrigen; la web solo usa las que caen entre enero de 2024 y el último mes descargado.
 - **CPV que no encajan.** Contratos de suministro eléctrico clasificados como «servicios de arquitectura», por ejemplo. Se usa el CPV tal cual viene.
 - **Ficheros vacíos.** 261 ficheros ATOM no traen ninguna entrada y se volvían a cargar en cada ejecución. Ahora hay una tabla de control de ficheros cargados.
 
+## La caja de preguntas
+
+Entiende preguntas como «¿quién gana más contratos de limpieza en Sevilla?», «obras de más de 20 millones» o, a continuación, «¿y en 2025?», y contesta con una frase, las cinco empresas u organismos con más importe y los contratos, cada uno con el enlace a su ficha oficial. También explica los conceptos de la web, como qué es un contrato menor.
+
+No usa ninguna API ni ningún modelo de lenguaje. Son reglas en JavaScript (`web/buscador.js`) que separan lo que se pregunta (quién gana, quién adjudica, cuánto, cuál es el mayor) de los filtros (palabras, años, importes, una sola oferta) y tienen en cuenta sinónimos y palabras en catalán y gallego. Como GitHub Pages no tiene base de datos, Spark exporta 175.763 contratos en un fichero por columnas con diccionarios, de 10 MB comprimido, que el navegador descarga con la primera pregunta. La búsqueda corre en un *web worker* y suele tardar menos de medio segundo.
+
+Tiene límites: solo están los contratos no menores desde 100.000 €, busca palabras y no significados, y si una combinación no existe prueba a quitar una palabra y lo dice.
+
 ## Calidad de datos
 
-`calidad.py` ejecuta 16 comprobaciones después de cada carga:
-- **Nivel error.** Si falla una, no se exporta nada: claves únicas, integridad referencial entre hechos y dimensiones, que cada órgano tenga una sola versión vigente y no haya huecos ni solapes entre versiones, importes negativos, entradas ilegibles.
+`calidad.py` ejecuta 19 comprobaciones después de cada carga:
+- **Nivel error.** Si falla una, no se exporta nada: claves únicas, integridad referencial entre hechos y dimensiones, que cada órgano tenga una sola versión vigente y no haya huecos ni solapes entre versiones, importes negativos, entradas ilegibles, que ninguna fuente desaparezca por el camino y que ningún importe se cuente dos veces en un mismo lote.
 - **Nivel aviso.** Solo se apuntan: NIF inválidos, fechas imposibles, CPV o provincias desconocidos, importes absurdos.
 
-El resultado de cada ejecución se guarda en una tabla Delta y la última aparece en el anexo de la web. Además, `tests/` tiene pruebas unitarias del lector de CODICE, de la validación de NIF y de la descarga, que se ejecutan en GitHub Actions.
+El resultado de cada ejecución se guarda en una tabla Delta y la última aparece en el anexo de la web. Además, `tests/` tiene pruebas del lector de CODICE, de la validación de NIF, de la descarga y de cómo entiende las preguntas la web, que se ejecutan en GitHub Actions. Las del reparto de importes entre ganadores necesitan Spark y se pasan en local con `.\run.ps1 tests`.
 
 ## Cómo ejecutarlo
 
@@ -161,10 +176,11 @@ Otros pasos: `.\run.ps1 tests`, `.\run.ps1 sql "select … from oro_hechos_adjud
 │   ├── oro.py                 modelo en estrella y SCD tipo 2
 │   ├── calidad.py             comprobaciones de calidad
 │   ├── exportar.py            indicadores en JSON para la web
+│   ├── buscador.py            fichero de contratos para la caja de preguntas
 │   └── semillas.py            listas de códigos oficiales
 ├── semillas/                  CSV de tipos, procedimientos, CPV, NUTS…
-├── tests/                     pytest
-├── web/                       la web estática y sus datos/*.json
+├── tests/                     pytest y node --test
+├── web/                       la web estática, buscador.js y sus datos
 └── .github/workflows/         tests y publicación en GitHub Pages
 ```
 
@@ -172,6 +188,8 @@ Otros pasos: `.\run.ps1 tests`, `.\run.ps1 sql "select … from oro_hechos_adjud
 
 - Solo entra lo publicado en la Plataforma o en las plataformas que agrega. Algunos organismos publican sus contratos menores en otros sitios.
 - La provincia es la del lugar de ejecución que declara el órgano. Muchos contratos no la indican o ponen solo la comunidad.
-- Los importes son de adjudicación, sin IVA. No incluyen modificaciones ni prórrogas posteriores. En los acuerdos marco el importe es el máximo previsto, no lo que se acaba gastando.
-- Madrid concentra el 37 % del importe porque muchos contratos de ámbito estatal declaran Madrid como lugar de ejecución.
+- Los importes son de adjudicación, sin IVA. No incluyen modificaciones ni prórrogas posteriores. En los acuerdos marco el importe es el máximo previsto, no lo que se acaba gastando, y si es común a varios ganadores se reparte entre ellos porque no se sabe cuánto hará cada uno.
+- Quedan fuera 22.772 adjudicaciones, casi todas de plataformas autonómicas, que no traen ninguna fecha. Suman 16.200 M€.
+- Los datos dicen qué órgano adjudicó cada contrato, pero no qué persona firmó. Suele constar en la resolución enlazada desde la ficha oficial.
+- Madrid concentra el 30 % del importe, en parte porque muchos contratos de ámbito estatal declaran Madrid como lugar de ejecución.
 - La concentración alta no significa que un órgano haga algo mal: hay productos que solo vende una empresa.

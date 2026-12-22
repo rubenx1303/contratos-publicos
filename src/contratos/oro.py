@@ -25,6 +25,7 @@ from .spark import ruta
 # fuera de las sumas.
 FACTOR_SOSPECHOSO = 10
 TECHO_SIN_PRESUPUESTO = 1e9
+MINIMO_CREIBLE = 0.10  # por debajo del 10 % del presupuesto es un precio unitario o simbólico
 
 
 def _plata(spark: SparkSession, tabla: str) -> DataFrame:
@@ -101,7 +102,7 @@ def dim_empresa(spark: SparkSession) -> DataFrame:
     # Además de los DNI y NIE, los autónomos publicados sin NIF cuyo nombre es
     # claramente el de una persona.
     parece_persona = F.udf(lambda nombre: nif.parece_persona(nombre), "boolean")
-    persona = (F.col("tipo") == "persona") | (F.col("tipo").isin("sin_nif", "invalido") & parece_persona("nombre"))
+    persona = (F.col("tipo") == "persona") | F.coalesce(parece_persona("nombre"), F.lit(False))
     return e.select(
         F.xxhash64("clave").alias("empresa_sk"),
         F.when(persona, F.concat(F.lit("PF-"), F.substring(F.sha2("clave", 256), 1, 10))).otherwise(F.col("clave")).alias("clave"),
@@ -166,7 +167,11 @@ def hechos_adjudicacion(spark: SparkSession, organismos: DataFrame) -> DataFrame
         ((F.col("procedimiento") == "6") | (F.col("fuente") == "menores")).alias("es_menor"),
         "ofertas", "ofertas_pyme", "adjudicatario_pyme", "ofertas_anormales", "n_adjudicatarios",
         "presupuesto_sin_iva", "importe_sin_iva",
-        F.when((presupuesto > 0) & (importe > 0) & ~sospechoso, F.round(1 - importe / presupuesto, 4)).alias("baja"),
+        "ganadores_lote", "importe_repartido",
+        # Solo con un ganador por lote y sin importes simbólicos: los precios
+        # unitarios (0,01 €) y los acuerdos marco parecerían rebajas del 100 %.
+        F.when((presupuesto > 0) & (importe >= presupuesto * MINIMO_CREIBLE) & (F.col("ganadores_lote") == 1) & ~sospechoso,
+               F.round(1 - importe / presupuesto, 4)).alias("baja"),
         F.coalesce(sospechoso, F.lit(False)).alias("importe_sospechoso"))
 
 
@@ -176,7 +181,7 @@ def hechos_licitacion(spark: SparkSession) -> DataFrame:
     e = e.join(retirados(spark), "id_entrada", "left_anti")
     resultados = F.transform("resultados", lambda r: r["resultado"])
     return e.select(
-        "id_entrada", "expediente", "fuente", "estado", F.col("org_clave").alias("org_id"),
+        "id_entrada", "expediente", "fuente", "estado", "enlace", "objeto", F.col("org_clave").alias("org_id"),
         F.date_format(F.col("fecha_publicacion").try_cast("date"), "yyyyMMdd").cast("int").alias("fecha_publicacion_key"),
         F.substring(F.try_element_at("cpvs", F.lit(1)), 1, 2).alias("division_cpv"),
         F.substring("nuts", 1, 5).alias("nuts"),

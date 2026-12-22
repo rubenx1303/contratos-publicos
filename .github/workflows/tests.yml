@@ -3,7 +3,7 @@
 name: tests
 on:
   push:
-    paths: ["src/**", "tests/**", ".github/workflows/tests.yml"]
+    paths: ["src/**", "tests/**", "web/buscador.js", ".github/workflows/tests.yml"]
   pull_request:
 jobs:
   pytest:
@@ -17,3 +17,4 @@ jobs:
       - run: python -m pytest -q tests
         env:
           PYTHONPATH: src
+      - run: node --test tests/buscador.test.js

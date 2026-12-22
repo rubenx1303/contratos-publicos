@@ -7,11 +7,12 @@ marcados como sospechosos. Las personas físicas no aparecen con nombre.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 
 from pyspark.sql import DataFrame, SparkSession, Window, functions as F
 
-from . import config
+from . import buscador, config, nif
 from .spark import ruta
 
 MIN_ADJ_ORGANISMO = 30   # adjudicaciones mínimas para medir la concentración de un órgano
@@ -27,6 +28,8 @@ def _filas(df: DataFrame) -> list[dict]:
     def limpio(v):
         if isinstance(v, float):
             return round(v, 4)
+        if isinstance(v, str) and not v.startswith("http"):
+            return nif.sin_dni(v)
         if hasattr(v, "isoformat"):
             return v.isoformat()
         return v
@@ -40,6 +43,37 @@ def _guardar(nombre: str, datos) -> None:
     print(f"  web/datos/{nombre}.json  {len(texto) / 1024:,.0f} KB")
 
 
+def nombre_claro():
+    """Cientos de órganos se llaman igual ("Pleno", "Alcaldía", "Consejería de
+    Sanidad"): si el nombre se repite, se añade de quién depende."""
+    niveles = F.filter(F.split(F.coalesce("jerarquia", F.lit("")), " > "),
+                       lambda n: (n != "") & ~n.isin("Sector Público", "Ayuntamientos") & ~F.contains(F.lower("nombre"), F.lower(n)))
+    repetido = F.count("*").over(Window.partitionBy(F.lower("nombre"))) > 2
+    concreto = F.lower("nombre").rlike("ayuntamiento|ajuntament|concello|diputaci")
+    return F.when(repetido & ~concreto & (F.size(niveles) > 0),
+                  F.concat("nombre", F.lit(" ("), F.element_at(niveles, -1), F.lit(")"))).otherwise(F.col("nombre"))
+
+
+def con_importe(h: DataFrame) -> DataFrame:
+    """Adjudicaciones efectivas (adjudicado o formalizado) con importe creíble."""
+    return h.where(F.col("resultado").isin(*config.ADJUDICADO) & ~F.col("importe_sospechoso")
+                   & F.col("importe_sin_iva").isNotNull())
+
+
+def analizables(h: DataFrame, fecha: DataFrame) -> DataFrame:
+    """Lo que entra en los indicadores. Los ficheros de un año también traen
+    expedientes antiguos que se actualizaron ese año: se analiza lo adjudicado
+    desde config.DESDE hasta el último mes descargado (el siguiente solo
+    traería los primeros días)."""
+    manifiesto = json.loads((config.CRUDO / "manifiesto.json").read_text("utf-8"))
+    ultimo = max(re.findall(r"20\d{4}(?!\d)", " ".join(manifiesto)), default=datetime.now().strftime("%Y%m"))
+    hasta = min(int(ultimo) * 100 + 31, int(datetime.now().strftime("%Y%m%d")))
+    return (con_importe(h)
+            .join(fecha.select(F.col("fecha_key").alias("fecha_adjudicacion_key"), "año", "año_mes"),
+                  "fecha_adjudicacion_key")
+            .where((F.col("año") >= config.DESDE) & (F.col("fecha_adjudicacion_key") <= hasta)))
+
+
 def ejecutar(spark: SparkSession) -> None:
     h = _t(spark, config.ORO, "hechos_adjudicacion")
     emp = _t(spark, config.ORO, "dim_empresa")
@@ -51,17 +85,9 @@ def ejecutar(spark: SparkSession) -> None:
     proc = _t(spark, config.ORO, "dim_procedimiento").withColumnRenamed("codigo", "procedimiento").withColumnRenamed("nombre", "nombre_procedimiento")
     lic = _t(spark, config.ORO, "hechos_licitacion")
 
-    # Solo adjudicaciones efectivas (adjudicado o formalizado) con importe creíble.
-    adjudicado = F.col("resultado").isin("1", "2", "8", "9", "10", "11")
-    # Los ficheros de un año también traen expedientes antiguos que se
-    # actualizaron ese año: se analiza lo adjudicado desde config.DESDE.
-    h = (h.where(adjudicado & ~F.col("importe_sospechoso") & F.col("importe_sin_iva").isNotNull())
-         .join(fecha.select(F.col("fecha_key").alias("fecha_adjudicacion_key"), "año", "año_mes"),
-               "fecha_adjudicacion_key")
-         .where((F.col("año") >= config.DESDE) & (F.col("fecha_adjudicacion_key") <= int(datetime.now().strftime("%Y%m%d"))))
-         .persist())
+    h = analizables(h, fecha).persist()
     concurridas = h.where(~F.col("es_menor"))
-    org_actual = org.where("actual").select("org_id", "organismo_sk", F.col("nombre").alias("organismo"), "jerarquia")
+    org_actual = org.where("actual").select("org_id", "organismo_sk", nombre_claro().alias("organismo"), "jerarquia")
     org_sk = org.select("organismo_sk", "org_id")
     h_org = h.join(org_sk, "organismo_sk").join(org_actual.drop("organismo_sk"), "org_id")
 
@@ -76,6 +102,8 @@ def ejecutar(spark: SparkSession) -> None:
     ).first().asDict()
     r |= concurridas.agg(
         F.avg((F.col("ofertas") == 1).cast("double")).alias("una_oferta"),
+        F.avg(F.when(F.col("procedimiento").isin(*config.ABIERTOS), (F.col("ofertas") == 1).cast("double")))
+         .alias("una_oferta_abiertos"),
         F.avg("ofertas").alias("ofertas_media"),
         F.avg("baja").alias("baja_media")).first().asDict()
     r["organismos"] = h_org.select("org_id").distinct().count()
@@ -108,6 +136,21 @@ def ejecutar(spark: SparkSession) -> None:
            .select("nombre", "nif", "forma_juridica", "es_ute", "variantes_nombre", "provincia",
                    "importe", "cuota", "adjudicaciones", "organismos", "una_oferta", "menores"))
     _guardar("empresas", _filas(top))
+
+    # Los contratos más grandes, con el órgano que los adjudicó y su ficha oficial
+    mayores = (concurridas.orderBy(F.desc("importe_sin_iva")).limit(60)
+               .join(org_sk, "organismo_sk").join(org_actual.drop("organismo_sk"), "org_id")
+               .join(emp.select("empresa_sk", F.col("nombre").alias("empresa")), "empresa_sk", "left")
+               .join(lic.select("id_entrada", "enlace", "objeto"), "id_entrada")
+               .join(proc, "procedimiento", "left")
+               .orderBy(F.desc("importe_sin_iva"))
+               .select("organismo", "jerarquia", "empresa", F.substring("objeto", 1, 220).alias("objeto"),
+                       F.col("fecha_adjudicacion_key").alias("fecha"), F.round("importe_sin_iva").alias("importe"),
+                       "ofertas", F.col("nombre_procedimiento").alias("procedimiento"), "enlace"))
+    _guardar("mayores", _filas(mayores))
+
+    # Contratos para la consulta de la web
+    buscador.exportar(h, lic, org_sk.join(org_actual.drop("organismo_sk"), "org_id"), emp, ter)
 
     # Concentración: cuánto se lleva el primer proveedor de cada órgano
     po = h_org.groupBy("org_id", "empresa_sk").agg(F.sum("importe_sin_iva").alias("imp"), F.count("*").alias("n"))
@@ -143,7 +186,7 @@ def ejecutar(spark: SparkSession) -> None:
              .otherwise(F.col("ofertas").cast("string")))
     _guardar("competencia", {
         "por_ofertas": _filas(concurridas.where(F.col("ofertas") >= 1).groupBy(tramo.alias("ofertas")).agg(
-            F.count("*").alias("adjudicaciones"), F.avg("baja").alias("baja_media"),
+            F.count("*").alias("adjudicaciones"), F.count("baja").alias("con_baja"), F.avg("baja").alias("baja_media"),
             F.percentile_approx("baja", 0.5).alias("baja_mediana"), F.min("ofertas").alias("orden"))
             .orderBy("orden").drop("orden")),
         "por_tipo": _filas(concurridas.join(tipo, "tipo_contrato", "left").groupBy("tipo").agg(

@@ -117,16 +117,43 @@ VICENTE VICTOR VICTORIA XAVIER YOLANDA
 _PALABRAS_DE_EMPRESA = set("""
 SL SLU SLL SA SAU SCOOP UTE CB SC ASOCIACION FUNDACION AYUNTAMIENTO CONSORCIO COOPERATIVA GRUPO SERVICIOS
 CONSTRUCCIONES INGENIERIA HERMANOS HIJOS CIA COMPAÑIA COMPANIA SOCIEDAD EMPRESA CLUB CENTRO UNIVERSIDAD COLEGIO
+SLP SLPU SAP SAL SLL SSL COOP LTD LIMITED INC LLC GMBH AG BV NV SRL SPA SAS SARL PLC COMPANY CORP LDA ASOCIADOS ASSOCIATS
+ARQUITECTOS ARQUITECTO ARQUITECTES ARQUITECTURA ARCHITECTURE ARQUITECTURE ESTUDIO STUDIO ESTUDI ABOGADOS ADVOCATS ASESORES
+ESTRUCTURAS TRANSPORTES AUTOCARES EXCAVACIONES TALLERES SUMINISTROS OBRAS SEGURIDAD FARMACIA CLINICA HOTEL VIAJES
+AUTOBUSES EDITORIAL PRODUCCIONES INSTALACIONES INFANTIL ESCUELA INSTITUTO HOSPITAL FUNDACIO HERENCIA HEREDEROS SPORT
 """.split())
+
+
+_DNI = re.compile(r"(?<![\w/])([XYZ]\d{7}|\d{8}|\d{2}\.\d{3}\.\d{3})-?([A-HJ-NP-TV-Z])(?!\w)", re.I)
+
+
+def _es_dni(m: re.Match) -> bool:
+    numero = m[1].upper().replace(".", "")
+    return _LETRAS_DNI[int(numero.translate(str.maketrans("XYZ", "012"))) % 23] == m[2].upper()
+
+
+def sin_dni(texto: str | None) -> str | None:
+    """Quita de un texto libre los DNI y NIE con la letra correcta."""
+    return texto and _DNI.sub(lambda m: "(omitido)" if _es_dni(m) else m[0], texto)
+
+
+def _nombre_de_persona(texto: str) -> bool:
+    n = normalizar_nombre(texto)
+    palabras = n.split() if n else []
+    if not 2 <= len(palabras) <= 5 or any(p in _PALABRAS_DE_EMPRESA or not p.isalpha() for p in palabras):
+        return False
+    return palabras[0] in _NOMBRES_PILA
 
 
 def parece_persona(nombre: str | None) -> bool:
     """Nombre de una persona física: de 2 a 5 palabras, sin forma jurídica ni
-    palabras de empresa, y que empieza por un nombre de pila frecuente."""
-    n = normalizar_nombre(nombre)
-    if not n:
+    palabras de empresa, y que empieza por un nombre de pila frecuente.
+    También los que llevan un DNI escrito y los de varias personas juntas."""
+    if not nombre:
         return False
-    palabras = n.split()
-    if not 2 <= len(palabras) <= 5 or any(p in _PALABRAS_DE_EMPRESA or not p.isalpha() for p in palabras):
-        return False
-    return palabras[0] in _NOMBRES_PILA
+    if any(_es_dni(m) for m in _DNI.finditer(nombre)) or _nombre_de_persona(nombre):
+        return True
+    partes = [p for p in re.split(r"\s*(?:[;,/+]| - |\by\b|\be\b|\bi\b)\s*", nombre, flags=re.I) if p]
+    if len(partes) == 2 and "," in nombre and " " not in partes[1].strip():      # "Pérez López, Juan"
+        return _nombre_de_persona(f"{partes[1]} {partes[0]}")
+    return len(partes) > 1 and all(_nombre_de_persona(p) for p in partes)
