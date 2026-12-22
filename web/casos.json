@@ -188,11 +188,11 @@
   },
   {
    "titulo": "Quién enciende la Navidad",
-   "texto": "Las luces de Navidad suman 201 millones de euros en concursos desde 2024. Un tercio, 65,6 millones, es de una sola empresa, Iluminaciones Ximénez, que ha ganado en 44 organismos. En seis de cada diez adjudicaciones de alumbrado navideño solo se presentó un candidato.",
+   "texto": "Las luces de Navidad suman 204 millones de euros desde 2024, sin contar contratos menores. Un tercio, 65,6 millones, es de una sola empresa, Iluminaciones Ximénez, contratada por 42 municipios. En seis de cada diez adjudicaciones de alumbrado navideño solo se presentó un candidato.",
    "datos": [
     [
      "Quién adjudica",
-     "Sobre todo ayuntamientos. Madrid, por el Área de Gobierno de Obras y Equipamientos; Torrejón de Ardoz, por su Junta de Gobierno; Valladolid, por una empresa pública, la Sociedad Mixta para la Promoción del Turismo"
+     "Cada municipio por su cuenta: su ayuntamiento o una empresa municipal, como en Valladolid. Las entidades locales pagan el 95 % del total"
     ],
     [
      "Qué es",
@@ -217,7 +217,307 @@
      "Valladolid",
      "https://contrataciondelestado.es/wps/poc?uri=deeplink:detalle_licitacion&idEvl=iNQlJ5GVXHYmMOlAXxDEjw%3D%3D"
     ]
-   ]
+   ],
+   "lista": {
+    "titulo": "Los 42 municipios que han contratado a Iluminaciones Ximénez para la Navidad",
+    "filas": [
+     [
+      "Madrid",
+      "Madrid",
+      22,
+      22,
+      19812917.29
+     ],
+     [
+      "Valladolid",
+      "Valladolid",
+      1,
+      1,
+      5799160.0
+     ],
+     [
+      "La Línea de la Concepción",
+      "Cádiz",
+      1,
+      1,
+      3273839.33
+     ],
+     [
+      "Cádiz",
+      "Cádiz",
+      1,
+      0,
+      3151382.5
+     ],
+     [
+      "Zaragoza",
+      "Zaragoza",
+      4,
+      3,
+      3004101.2
+     ],
+     [
+      "Pozuelo de Alarcón",
+      "Madrid",
+      2,
+      1,
+      2335686.29
+     ],
+     [
+      "San Fernando",
+      "Cádiz",
+      2,
+      1,
+      2170924.72
+     ],
+     [
+      "Jerez de la Frontera",
+      "Cádiz",
+      1,
+      1,
+      1956568.0
+     ],
+     [
+      "El Puerto de Santa María",
+      "Cádiz",
+      2,
+      2,
+      1955675.75
+     ],
+     [
+      "A Coruña",
+      "A Coruña",
+      1,
+      1,
+      1926942.13
+     ],
+     [
+      "Alicante",
+      "Alicante",
+      1,
+      1,
+      1735537.2
+     ],
+     [
+      "Almería",
+      "Almería",
+      4,
+      2,
+      1682405.0
+     ],
+     [
+      "Ourense",
+      "Ourense",
+      3,
+      3,
+      1601287.77
+     ],
+     [
+      "Majadahonda",
+      "Madrid",
+      3,
+      2,
+      1514793.13
+     ],
+     [
+      "Marbella",
+      "Málaga",
+      2,
+      1,
+      1338171.67
+     ],
+     [
+      "Barcelona",
+      "Barcelona",
+      5,
+      5,
+      1261033.88
+     ],
+     [
+      "Castellón de la Plana",
+      "Castellón",
+      1,
+      0,
+      1239668.5
+     ],
+     [
+      "Mijas",
+      "Málaga",
+      2,
+      0,
+      1142575.26
+     ],
+     [
+      "Alcalá de Guadaíra",
+      "Sevilla",
+      2,
+      1,
+      997156.61
+     ],
+     [
+      "Albacete",
+      "Albacete",
+      2,
+      2,
+      964500.0
+     ],
+     [
+      "Algeciras",
+      "Cádiz",
+      2,
+      1,
+      925114.4
+     ],
+     [
+      "Chiclana de la Frontera",
+      "Cádiz",
+      1,
+      0,
+      821158.57
+     ],
+     [
+      "Alhaurín el Grande",
+      "Málaga",
+      6,
+      3,
+      532649.0
+     ],
+     [
+      "Alcorcón",
+      "Madrid",
+      1,
+      1,
+      529533.04
+     ],
+     [
+      "Castro-Urdiales",
+      "Cantabria",
+      3,
+      3,
+      476730.0
+     ],
+     [
+      "Moguer",
+      "Huelva",
+      2,
+      2,
+      367216.0
+     ],
+     [
+      "Elche",
+      "Alicante",
+      1,
+      1,
+      335972.0
+     ],
+     [
+      "Girona",
+      "Girona",
+      1,
+      1,
+      329590.0
+     ],
+     [
+      "Sagunto",
+      "Valencia",
+      1,
+      0,
+      280732.48
+     ],
+     [
+      "Cuenca",
+      "Cuenca",
+      2,
+      2,
+      262479.34
+     ],
+     [
+      "Aljaraque",
+      "Huelva",
+      2,
+      2,
+      255599.72
+     ],
+     [
+      "Soria",
+      "Soria",
+      1,
+      0,
+      247371.43
+     ],
+     [
+      "Badalona",
+      "Barcelona",
+      1,
+      1,
+      231304.96
+     ],
+     [
+      "Isla Cristina",
+      "Huelva",
+      9,
+      9,
+      205408.67
+     ],
+     [
+      "Santa Pola",
+      "Alicante",
+      3,
+      3,
+      186037.26
+     ],
+     [
+      "Sanlúcar de Barrameda",
+      "Cádiz",
+      1,
+      1,
+      180346.32
+     ],
+     [
+      "Alcalá la Real",
+      "Jaén",
+      1,
+      0,
+      179190.0
+     ],
+     [
+      "Montoro",
+      "Córdoba",
+      1,
+      1,
+      171818.18
+     ],
+     [
+      "Punta Umbría",
+      "Huelva",
+      4,
+      4,
+      111107.02
+     ],
+     [
+      "Badajoz",
+      "Badajoz",
+      1,
+      1,
+      49200.0
+     ],
+     [
+      "Málaga",
+      "Málaga",
+      1,
+      1,
+      41312.3
+     ],
+     [
+      "Arganda del Rey",
+      "Madrid",
+      1,
+      0,
+      3.0
+     ]
+    ],
+    "nota": "Suma de contratos no menores desde enero de 2024, sin IVA. Algunos cubren varias Navidades o incluyen ferias, así que no es un gasto anual. Madrid incluye los puentes de la M-30, que contrata Madrid Calle 30. Arganda del Rey publica 3 euros por sus luces y fiestas."
+   }
   }
  ],
  "erratas": [

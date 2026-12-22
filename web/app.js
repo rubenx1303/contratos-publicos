@@ -382,8 +382,16 @@ function casos(c, erratas) {
   $("l-atencion").innerHTML = c.atencion.map(x => `<article class="caso">
     <div><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p><p class="contexto"><b>A tener en cuenta.</b> ${esc(x.contexto)}</p></div>
     <div><dl>${x.datos.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}
-      <dt>Fichas oficiales</dt><dd>${x.enlaces.map(([t, u]) => enlace(u, esc(t))).join("<br>")}</dd></dl></div>
+      <dt>Fichas oficiales</dt><dd>${x.enlaces.map(([t, u]) => enlace(u, esc(t))).join("<br>")}</dd></dl></div>${x.lista ? `
+    <div class="lista"><h4>${esc(x.lista.titulo)}</h4><div class="tabla-marco"><table id="t-lista" class="tabla"></table></div>
+      <button class="mas" data-tabla="t-lista">Ver los ${x.lista.filas.length} municipios</button><p class="pie">${esc(x.lista.nota)}</p></div>` : ""}
   </article>`).join("");
+  tabla("t-lista", [
+    { titulo: "Municipio", clase: "nombre", valor: f => `${esc(f[0])}${f[0] === f[1] ? "" : `<span class="detalle">${esc(f[1])}</span>`}` },
+    { titulo: "Importe", clase: "num", valor: f => euros(f[4]) },
+    { titulo: "Adjudicaciones", clase: "num", valor: f => num(f[2]) },
+    { titulo: "Con una sola oferta", clase: "num", valor: f => num(f[3]) },
+  ], c.atencion.find(x => x.lista).lista.filas, 10);
 
   const prueba = x => x.imagen ? captura(x)
     : `<dl class="transcripcion">${x.ficha.map(([a, b, mal]) => `<dt>${esc(a)}</dt><dd>${mal ? `<mark>${esc(b)}</mark>` : esc(b)}</dd>`).join("")}</dl>`;
