@@ -424,7 +424,7 @@ async function main() {
   pintar();
   empresas(emp); mayores(may); repetidos(rep); anexo(cal, r); casos(cas, err);
   // Las secciones crecen al llegar los datos: se vuelve a la que pedía el enlace.
-  if (/^#[a-z]+$/.test(location.hash)) document.querySelector(location.hash)?.scrollIntoView();
+  if (/^#[a-z]+$/.test(location.hash)) document.querySelector(location.hash)?.scrollIntoView({ behavior: "instant" });
   let medida = "importe";
   mapa(prov, medida);
   document.querySelectorAll(".selector button").forEach(b => b.onclick = () => {
