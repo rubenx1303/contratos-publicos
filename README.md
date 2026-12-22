@@ -145,7 +145,7 @@ Tiempos en un portátil, con 6 núcleos y 9 GB para el contenedor: la descarga t
 
 Entiende preguntas como «¿quién gana más contratos de limpieza en Sevilla?», «obras de más de 20 millones» o, a continuación, «¿y en 2025?», y contesta con una frase, las cinco empresas u organismos con más importe y los contratos, cada uno con el enlace a su ficha oficial. También explica los conceptos de la web, como qué es un contrato menor.
 
-No usa ninguna API ni ningún modelo de lenguaje. Son reglas en JavaScript (`web/buscador.js`) que separan lo que se pregunta (quién gana, quién adjudica, cuánto, cuál es el mayor) de los filtros (palabras, años, importes, una sola oferta) y tienen en cuenta sinónimos y palabras en catalán y gallego. Como GitHub Pages no tiene base de datos, Spark exporta 171.879 contratos en un fichero por columnas con diccionarios, de 10 MB comprimido, que el navegador descarga con la primera pregunta. La búsqueda corre en un *web worker* y suele tardar menos de medio segundo.
+No depende de ningún servicio externo. Son reglas en JavaScript (`web/buscador.js`) que separan lo que se pregunta (quién gana, quién adjudica, cuánto, cuál es el mayor) de los filtros (palabras, años, importes, una sola oferta) y tienen en cuenta sinónimos y palabras en catalán y gallego. Como GitHub Pages no tiene base de datos, Spark exporta 171.879 contratos en un fichero por columnas con diccionarios, de 10 MB comprimido, que el navegador descarga con la primera pregunta. La búsqueda corre en un *web worker* y suele tardar menos de medio segundo.
 
 Tiene límites: solo están los contratos no menores desde 100.000 €, busca palabras y no significados, y si una combinación no existe prueba a quitar una palabra y lo dice.
 
