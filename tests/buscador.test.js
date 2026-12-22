@@ -46,4 +46,8 @@ test("conversación", () => {
   assert.equal(responder("zzzz", null).filas.length, 0);
   assert.equal(uno.filas[0].enlace, "https://ficha/a");
   assert.equal(uno.filas[2].enlace, "");
+  usar({ minimo: 1e5, ficha: "", n: 3, organismos: ["Ayuntamiento"], empresas: ["Luces SA"], provincias: ["Madrid"],
+    objeto: ["Alumbrado ornamental navideño", "Iluminación de Navidad", "Enllumenat de Nadal"],
+    organismo: [0, 0, 0], empresa: [0, 0, 0], provincia: [0, 0, 0], fecha: [20250110, 20250110, 20250110], importe: [1e6, 1e6, 1e6], ofertas: [1, 1, 1], enlace: ["", "", ""] });
+  for (const t of ["luces de Navidad", "iluminación de Navidad", "alumbrado de Navidad"]) assert.equal(responder(t, null).total, 3, t);
 });

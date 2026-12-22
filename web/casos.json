@@ -188,7 +188,7 @@
   },
   {
    "titulo": "Quién enciende la Navidad",
-   "texto": "Las luces de Navidad suman 204 millones de euros desde 2024, sin contar contratos menores. Un tercio, 65,6 millones, es de una sola empresa, Iluminaciones Ximénez, contratada por 42 municipios. En seis de cada diez adjudicaciones de alumbrado navideño solo se presentó un candidato.",
+   "texto": "Las luces de Navidad suman 223 millones de euros desde 2024, sin contar contratos menores. Un tercio, 75,4 millones, es de una sola empresa, Iluminaciones Ximénez, contratada por 47 municipios. En seis de cada diez adjudicaciones de alumbrado navideño solo se presentó un candidato.",
    "datos": [
     [
      "Quién adjudica",
@@ -200,14 +200,14 @@
     ],
     [
      "Quién gana",
-     "Iluminaciones Ximénez, 65,6 millones · Elecfes, 7,8 · ATE Iluminación, 7,8 · Iluminaciones Jesús Nazareno, 7,0 · Porgesa, 6,4"
+     "Iluminaciones Ximénez, 75,4 millones · Elecfes, 8,2 · Ximénez Catalunya, 7,9 · ATE Iluminación, 7,8 · Iluminaciones Jesús Nazareno, 7,0"
     ],
     [
      "Los mayores",
      "Torrejón de Ardoz, 6,57 millones para cinco años · Madrid, 5,89 en un contrato de 2026 · Valladolid, 5,80 para cuatro campañas"
     ]
    ],
-   "contexto": "Es un sector con pocas empresas capaces de montar una ciudad entera a la vez. Algunos contratos incluyen también ferias y fiestas patronales.",
+   "contexto": "Es un sector con pocas empresas capaces de montar una ciudad entera a la vez. Algunos contratos incluyen también ferias, fiestas patronales o el alumbrado de todo el año.",
    "enlaces": [
     [
      "Torrejón de Ardoz",
@@ -219,7 +219,7 @@
     ]
    ],
    "lista": {
-    "titulo": "Los 42 municipios que han contratado a Iluminaciones Ximénez para la Navidad",
+    "titulo": "Los 47 municipios que han contratado a Iluminaciones Ximénez para la Navidad",
     "filas": [
      [
       "Madrid",
@@ -236,11 +236,25 @@
       5799160.0
      ],
      [
+      "Barcelona",
+      "Barcelona",
+      10,
+      9,
+      4081433.88
+     ],
+     [
+      "Málaga",
+      "Málaga",
+      6,
+      6,
+      4056779.82
+     ],
+     [
       "La Línea de la Concepción",
       "Cádiz",
-      1,
-      1,
-      3273839.33
+      2,
+      2,
+      3309376.52
      ],
      [
       "Cádiz",
@@ -255,13 +269,6 @@
       4,
       3,
       3004101.2
-     ],
-     [
-      "Pozuelo de Alarcón",
-      "Madrid",
-      2,
-      1,
-      2335686.29
      ],
      [
       "San Fernando",
@@ -292,6 +299,13 @@
       1926942.13
      ],
      [
+      "Almería",
+      "Almería",
+      5,
+      3,
+      1887905.0
+     ],
+     [
       "Alicante",
       "Alicante",
       1,
@@ -299,11 +313,11 @@
       1735537.2
      ],
      [
-      "Almería",
-      "Almería",
-      4,
+      "Las Palmas de Gran Canaria",
+      "Las Palmas",
       2,
-      1682405.0
+      2,
+      1606438.05
      ],
      [
       "Ourense",
@@ -327,11 +341,11 @@
       1338171.67
      ],
      [
-      "Barcelona",
-      "Barcelona",
+      "San Sebastián",
+      "Gipuzkoa",
+      7,
       5,
-      5,
-      1261033.88
+      1308215.0
      ],
      [
       "Castellón de la Plana",
@@ -339,6 +353,13 @@
       1,
       0,
       1239668.5
+     ],
+     [
+      "Córdoba",
+      "Córdoba",
+      1,
+      0,
+      1190000.0
      ],
      [
       "Mijas",
@@ -374,6 +395,13 @@
       1,
       0,
       821158.57
+     ],
+     [
+      "Pozuelo de Alarcón",
+      "Madrid",
+      1,
+      1,
+      785066.45
      ],
      [
       "Alhaurín el Grande",
@@ -488,6 +516,13 @@
       171818.18
      ],
      [
+      "L'Hospitalet de Llobregat",
+      "Barcelona",
+      1,
+      1,
+      115996.0
+     ],
+     [
       "Punta Umbría",
       "Huelva",
       4,
@@ -502,11 +537,11 @@
       49200.0
      ],
      [
-      "Málaga",
-      "Málaga",
+      "A Cañiza",
+      "Pontevedra",
       1,
-      1,
-      41312.3
+      0,
+      38000.0
      ],
      [
       "Arganda del Rey",
@@ -516,7 +551,7 @@
       3.0
      ]
     ],
-    "nota": "Suma de contratos no menores desde enero de 2024, sin IVA. Algunos cubren varias Navidades o incluyen ferias, así que no es un gasto anual. Madrid incluye los puentes de la M-30, que contrata Madrid Calle 30. Arganda del Rey publica 3 euros por sus luces y fiestas."
+    "nota": "Contratos no menores desde enero de 2024, sin IVA, cuyo título habla de Navidad y de luces. Algunos cubren varias Navidades o incluyen ferias, así que no es un gasto anual. Incluye las empresas municipales. En Madrid, Málaga y Pozuelo se suman los contratos basados en su acuerdo marco, no el acuerdo. Arganda del Rey publica 3 euros por sus luces y fiestas."
    }
   }
  ],

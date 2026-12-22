@@ -21,7 +21,8 @@ const EQUIVALE = {
   limpieza: ["neteja", "limpeza"], basura: ["residuo", "residus", "basuras"], colegio: ["escola", "escuela", "ceip", "instituto"],
   coche: ["vehiculo", "vehicle", "turismo"], ordenador: ["informatic", "portatil"], medicina: ["medicament", "farmac"],
   medicamento: ["medicament", "farmac"], obra: ["obres"], carretera: ["carreter", "autovia", "autopista"], comedor: ["menjador"],
-  luz: ["electric", "alumbrado", "enllumenat"], electricidad: ["electric"], seguridad: ["seguretat", "vigilancia"],
+  luz: ["electric", "alumbrado", "enllumenat"], luce: ["ilumin", "alumbra", "llum", "enllumen"], iluminacion: ["ilumin", "alumbra", "luces", "llum", "enllumen"],
+  alumbrado: ["alumbra", "ilumin", "luces", "llum", "enllumen"], navidad: ["navid", "nadal"], electricidad: ["electric"], seguridad: ["seguretat", "vigilancia"],
   tanque: ["carro de combate", "carros de combate", "blindado"], arma: ["armamento", "municion", "misil"], tren: ["ferroviari", "ferrocarril"],
   jardin: ["jardiner", "zonas verdes", "zones verdes"], agua: ["aigua", "auga"], transporte: ["transport"], ambulancia: ["transporte sanitario", "ambulanci"],
 };

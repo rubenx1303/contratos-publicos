@@ -137,7 +137,7 @@ function consulta() {
   const pendientes = new Map();
   const preparar = () => {
     if (worker) return;
-    worker = new Worker("buscador.js?v=2");
+    worker = new Worker("buscador.js?v=3");
     worker.onmessage = ({ data }) => {
       if (data.listo) { listo = true; pendientes.forEach((p, k) => worker.postMessage({ id: k, texto: p.texto })); return; }
       // Fichas ya pintadas antes de que llegaran los enlaces.
